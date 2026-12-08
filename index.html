@@ -1,72 +1,39 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#171513">
+  <meta name="theme-color" content="#0f0e0c">
   <title>GibNet</title>
   <meta name="description" content="GibNet is your place to connect, share, and discover.">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-    .feed-tabs { display:flex; gap:8px; margin:16px 0; }
-    .feed-tabs button, .small-button {
-      border:1px solid var(--border); border-radius:9px;
-      padding:8px 13px; cursor:pointer; background:var(--surface-light);
-      color:var(--text);
-    }
-    .feed-tabs button.active, .small-button.active {
-      background:var(--orange); color:#171513; border-color:var(--orange);
-    }
-    .post-header { display:flex; align-items:center; gap:12px; }
-    .post-author { cursor:pointer; }
-    .post-author:hover { color:var(--orange); }
-    .avatar { flex-shrink:0; }
-    .post-media { display:block; max-width:100%; max-height:520px; margin-top:14px; border-radius:12px; }
-    .post-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:14px; }
-    .post-actions button, .comment-button {
-      cursor:pointer; border:0; background:transparent; color:var(--muted);
-      padding:7px 9px; border-radius:8px;
-    }
-    .post-actions button:hover, .comment-button:hover { color:var(--orange); background:var(--surface-light); }
-    .comment-area { border-top:1px solid var(--border); margin-top:14px; padding-top:12px; }
-    .comment { margin:12px 0; padding:10px; background:var(--surface-light); border-radius:10px; }
-    .comment-replies { margin-left:22px; border-left:2px solid var(--border); padding-left:10px; }
-    .comment-form { display:flex; gap:8px; margin-top:10px; }
-    .comment-form input { flex:1; min-width:0; }
-    .reply-form { display:flex; gap:7px; margin-top:8px; }
-    .reply-form input { flex:1; min-width:0; }
-    .profile-cover { display:flex; align-items:center; gap:16px; margin:15px 0; }
-    .profile-large-avatar { width:90px; height:90px; border-radius:50%; object-fit:cover; border:2px solid var(--orange); }
-    .profile-bio { white-space:pre-wrap; overflow-wrap:anywhere; }
-    .media-preview { max-width:100%; max-height:220px; margin-top:10px; border-radius:10px; display:none; }
-    .muted { overflow-wrap:anywhere; }
-    .hidden { display:none !important; }
-    .modal-content { max-height:90vh; overflow-y:auto; }
-    .profile-posts { margin-top:20px; }
-    .inline-link { color:var(--orange); cursor:pointer; }
-    .file-label { display:inline-block; cursor:pointer; padding:9px 12px; border:1px solid var(--border); border-radius:9px; margin-top:10px; }
-    .file-label:hover { border-color:var(--orange); }
-    .composer-media-name { font-size:12px; color:var(--muted); margin-top:6px; }
-  </style>
 </head>
 <body>
-<div class="app">
+<div class="app" id="app">
   <aside class="sidebar">
-    <div class="logo">Gib<span>Net</span></div>
-    <nav class="nav">
-      <a href="#" class="active" id="homeLink">🏠 Home</a>
-      <a href="#feed" id="exploreLink">🌎 Explore</a>
-      <a href="#feed" id="followingLink">👥 Following</a>
-      <a href="#" id="profileLink">👤 My Profile</a>
-      <a href="#" id="loginNav">🔐 Log in</a>
-      <button id="logoutButton" style="display:none;">🚪 Log out</button>
-    </nav>
-    <div style="margin-top:25px;">
-      <button class="btn" id="sidebarPostButton" style="width:100%;">+ Create Post</button>
+    <div class="side-head">
+      <div class="logo">
+        <span class="logo-mark">G</span>
+        <span class="logo-text">Gib<b>Net</b></span>
+      </div>
+      <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Collapse sidebar" aria-expanded="true">‹</button>
     </div>
-    <div class="muted" style="margin-top:30px;font-size:12px;">GibNet © 2026</div>
+
+    <nav class="nav">
+      <a href="#" class="active" id="homeLink" data-tip="Home"><span class="ico">🏠</span><span class="label">Home</span></a>
+      <a href="#feed" id="exploreLink" data-tip="Explore"><span class="ico">🌎</span><span class="label">Explore</span></a>
+      <a href="#feed" id="followingLink" data-tip="Following"><span class="ico">👥</span><span class="label">Following</span></a>
+      <a href="#" id="profileLink" data-tip="My Profile"><span class="ico">👤</span><span class="label">Profile</span></a>
+      <a href="#" id="loginNav" data-tip="Log in"><span class="ico">🔐</span><span class="label">Log in</span></a>
+      <button id="logoutButton" data-tip="Log out" style="display:none;"><span class="ico">🚪</span><span class="label">Log out</span></button>
+    </nav>
+
+    <div class="post-wrap">
+      <button class="btn post-btn" id="sidebarPostButton" aria-label="Create post" data-tip="Create post"><span class="ico">＋</span><span class="label">Create post</span></button>
+    </div>
+
+    <div class="side-foot">GibNet © 2026</div>
   </aside>
 
   <main class="main-content">
@@ -75,34 +42,33 @@
       <div id="accountStatus" class="muted">Not logged in</div>
     </header>
 
-    <section class="card" id="welcomeCard">
-      <h2 style="margin-top:0;">Welcome to <span style="color:#f28c28;">GibNet</span></h2>
+    <section class="card hero" id="welcomeCard">
+      <div class="hero-orb"></div>
+      <h2>Welcome to <span>GibNet</span></h2>
       <p class="muted">Your world. Your network. Share what's happening.</p>
       <button class="btn" id="welcomeLoginButton">Join GibNet</button>
     </section>
 
     <section class="post-composer" id="composer">
-      <h2 style="margin-top:0;">Create a post</h2>
+      <h2 class="sr-only">Create a post</h2>
       <textarea id="postInput" maxlength="2000" placeholder="What's happening?"></textarea>
-      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;">
-        <label class="file-label" for="postMedia">📷 Add photo or video</label>
-        <input id="postMedia" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" hidden>
-        <span class="muted" id="characterCount">0 / 2000</span>
-      </div>
       <div id="mediaPreviewArea">
         <img id="postImagePreview" class="media-preview" alt="Post image preview">
         <video id="postVideoPreview" class="media-preview" controls></video>
         <div id="mediaFileName" class="composer-media-name"></div>
         <button id="removeMediaButton" class="small-button hidden" type="button">Remove attachment</button>
       </div>
-      <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+      <div class="composer-bar">
+        <label class="file-label" for="postMedia">📷 Photo or video</label>
+        <input id="postMedia" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" hidden>
+        <span class="muted" id="characterCount">0 / 2000</span>
         <button class="btn" id="publishButton">Publish Post</button>
       </div>
       <p id="postMessage" class="muted" aria-live="polite"></p>
     </section>
 
     <section id="feed">
-      <div class="topbar">
+      <div class="topbar" style="margin-bottom:14px;">
         <h2 id="feedHeading">Latest Posts</h2>
         <button class="btn btn-secondary" id="refreshButton">↻ Refresh</button>
       </div>
@@ -134,7 +100,7 @@
 <!-- LOGIN / SIGNUP -->
 <div class="modal-overlay" id="authModal" style="display:none;">
   <div class="modal-content">
-    <button id="closeModal" style="float:right;background:none;border:0;color:white;font-size:22px;" aria-label="Close">×</button>
+    <button id="closeModal" class="modal-close" aria-label="Close">×</button>
     <h2>Welcome to GibNet</h2>
     <div style="display:flex;gap:10px;margin-bottom:20px;">
       <button class="btn" id="showLogin" style="flex:1;">Log in</button>
@@ -159,7 +125,7 @@
 <!-- EDIT MY PROFILE -->
 <div class="modal-overlay" id="profileModal" style="display:none;">
   <div class="modal-content" style="max-width:520px;width:calc(100% - 32px);">
-    <button id="closeProfileModal" style="float:right;background:none;border:0;color:white;font-size:22px;" aria-label="Close">×</button>
+    <button id="closeProfileModal" class="modal-close" aria-label="Close">×</button>
     <h2>Edit your profile</h2>
     <form id="profileForm">
       <div class="profile-cover">
@@ -187,7 +153,7 @@
 <!-- VIEW OTHER PROFILES -->
 <div class="modal-overlay" id="viewProfileModal" style="display:none;">
   <div class="modal-content" style="max-width:650px;width:calc(100% - 32px);">
-    <button id="closeViewProfile" style="float:right;background:none;border:0;color:white;font-size:22px;" aria-label="Close">×</button>
+    <button id="closeViewProfile" class="modal-close" aria-label="Close">×</button>
     <div id="viewProfileContent">Loading profile...</div>
   </div>
 </div>
@@ -202,10 +168,27 @@
   let currentUser = null;
   let currentProfile = null;
   let feedLoading = false;
+  let quietNext = false;
   let activeFeed = "all";
   let selectedPostMedia = null;
   let viewedProfileId = null;
   let followingIds = new Set();
+
+  // SIDEBAR COLLAPSE (remembered between visits)
+  const appEl = $("app");
+  function setSidebarCollapsed(collapsed) {
+    appEl.classList.toggle("collapsed", collapsed);
+    const toggle = $("sidebarToggle");
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+    toggle.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
+    try { localStorage.setItem("gibnet-sidebar", collapsed ? "1" : "0"); } catch (e) {}
+  }
+  $("sidebarToggle").addEventListener("click", () => {
+    setSidebarCollapsed(!appEl.classList.contains("collapsed"));
+  });
+  try {
+    if (localStorage.getItem("gibnet-sidebar") === "1") setSidebarCollapsed(true);
+  } catch (e) {}
 
   function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, (c) => ({
@@ -216,7 +199,7 @@
   function showMessage(id, message, isError = false) {
     const el = $(id);
     el.textContent = message;
-    el.style.color = isError ? "#e65b50" : "#f28c28";
+    el.style.color = isError ? "#ff6b5e" : "#ff9a3c";
   }
 
   function avatarHTML(profile, sizeClass = "avatar") {
@@ -280,10 +263,11 @@
       const name = currentProfile?.display_name || currentProfile?.username || currentUser.email;
       $("accountStatus").textContent = name;
       $("sidebarAccountStatus").textContent = "Logged in as " + name;
-      $("logoutButton").style.display = "block";
+      $("logoutButton").style.display = "flex";
       $("loginNav").style.display = "none";
       $("sidebarLoginButton").style.display = "none";
       $("welcomeLoginButton").style.display = "none";
+      $("welcomeCard").style.display = "none";
     } else {
       $("accountStatus").textContent = "Not logged in";
       $("sidebarAccountStatus").textContent = "Log in or create an account to start posting.";
@@ -291,6 +275,7 @@
       $("loginNav").style.display = "flex";
       $("sidebarLoginButton").style.display = "block";
       $("welcomeLoginButton").style.display = "inline-block";
+      $("welcomeCard").style.display = "";
     }
   }
 
@@ -523,7 +508,10 @@
       button.textContent = followingIds.has(userId) ? "Following" : "Follow";
       button.classList.toggle("active", followingIds.has(userId));
 
-      if (activeFeed === "following") await loadFeed();
+      if (activeFeed === "following") {
+        quietNext = true;
+        await loadFeed();
+      }
     } catch (error) {
       alert("Could not update follow: " + error.message);
     } finally {
@@ -821,7 +809,7 @@
     return true;
   }
 
-  // LIKES
+  // LIKES (updates the button in place, no feed reload)
   async function likePost(postId, button) {
     if (!currentUser) {
       openAuthModal();
@@ -842,9 +830,17 @@
         : await db.from("likes").insert({ user_id:currentUser.id, post_id:postId });
 
       if (result.error) throw result.error;
-      await loadFeed();
+
+      const nowLiked = !existing;
+      const current = parseInt(button.querySelector(".like-count")?.textContent, 10) || 0;
+      const count = Math.max(0, current + (nowLiked ? 1 : -1));
+      button.classList.toggle("liked", nowLiked);
+      button.classList.toggle("just-liked", nowLiked);
+      button.setAttribute("aria-pressed", String(nowLiked));
+      button.innerHTML = `<span class="heart">♥</span> ${nowLiked ? "Liked" : "Like"} · <span class="like-count">${count}</span>`;
     } catch (error) {
       alert("Could not update your like: " + error.message);
+    } finally {
       button.disabled = false;
     }
   }
@@ -896,6 +892,9 @@
         if (currentUser && like.user_id === currentUser.id) liked.add(like.post_id);
       });
 
+      $("posts").classList.toggle("quiet", quietNext);
+      quietNext = false;
+
       $("posts").innerHTML = posts.map(post => {
         const profile = Array.isArray(post.profiles) ? post.profiles[0] : post.profiles;
         const name = profile?.display_name || profile?.username || "Unknown";
@@ -922,7 +921,7 @@
             ${renderMedia(post)}
             <div class="post-actions">
               <button type="button" class="like-button ${isLiked ? "liked" : ""}" data-post-id="${escapeHTML(post.id)}" aria-pressed="${isLiked}">
-                ♥ ${isLiked ? "Liked" : "Like"} · <span class="like-count">${count}</span>
+                <span class="heart">♥</span> ${isLiked ? "Liked" : "Like"} · <span class="like-count">${count}</span>
               </button>
               <button type="button" class="toggle-comments" data-post-id="${escapeHTML(post.id)}">💬 Comments</button>
             </div>

@@ -8,6 +8,7 @@
   <meta name="description" content="GibNet is your place to connect, share, and discover.">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>try{var s=JSON.parse(localStorage.getItem("gibnet-settings")||"{}");if(s.theme)document.documentElement.dataset.theme=s.theme;}catch(e){}</script>
 </head>
 <body>
 <div class="app" id="app">
@@ -24,6 +25,7 @@
       <a href="#" class="active" id="homeLink" data-tip="Home"><span class="ico">🏠</span><span class="label">Home</span></a>
       <a href="#" id="shortsLink" data-tip="Flicks"><span class="ico">🎬</span><span class="label">Flicks</span></a>
       <a href="#" id="profileLink" data-tip="My Profile"><span class="ico">👤</span><span class="label">Profile</span></a>
+      <a href="#" id="settingsLink" data-tip="Settings"><span class="ico">⚙️</span><span class="label">Settings</span></a>
       <a href="#" id="loginNav" data-tip="Log in"><span class="ico">🔐</span><span class="label">Log in</span></a>
       <button id="logoutButton" data-tip="Log out" style="display:none;"><span class="ico">🚪</span><span class="label">Log out</span></button>
     </nav>
@@ -93,6 +95,30 @@
       <button class="btn" id="sidebarLoginButton" style="width:100%;">Log in / Sign up</button>
     </section>
   </aside>
+</div>
+
+<!-- SETTINGS -->
+<div class="modal-overlay" id="settingsModal" style="display:none;">
+  <div class="modal-content" style="max-width:560px;width:calc(100% - 32px);">
+    <button id="closeSettings" class="modal-close" aria-label="Close">×</button>
+    <h2>Settings</h2>
+
+    <h3 class="set-title">Theme</h3>
+    <div class="theme-grid" id="themeGrid"></div>
+
+    <h3 class="set-title">Preferences</h3>
+    <label class="set-row"><span>Reduce motion<small>Turn off animations</small></span><input type="checkbox" id="setReduceMotion"></label>
+    <label class="set-row"><span>Compact feed<small>Tighter posts, more on screen</small></span><input type="checkbox" id="setCompact"></label>
+    <label class="set-row"><span>Sound on in Flicks<small>Start videos unmuted</small></span><input type="checkbox" id="setFlickSound"></label>
+
+    <h3 class="set-title">Account</h3>
+    <div class="set-actions">
+      <span class="muted" id="settingsAccount"></span>
+      <button class="btn btn-secondary" id="settingsEditProfile" type="button">Edit profile</button>
+      <button class="btn btn-secondary" id="settingsAuth" type="button">Log out</button>
+      <button class="small-button" id="resetSettings" type="button">Reset settings</button>
+    </div>
+  </div>
 </div>
 
 <!-- SHORTS MODE -->
@@ -210,6 +236,88 @@
   try {
     if (localStorage.getItem("gibnet-sidebar") === "1") setSidebarCollapsed(true);
   } catch (e) {}
+
+  // SETTINGS + THEMES (saved on this device)
+  const THEMES = [
+    { id:"sticker", name:"Sticker", c:["#efeaff","#ffd93d","#6c4bff","#ff4f8b"] },
+    { id:"midnight", name:"Midnight", c:["#14110f","#ff9a3c","#e8741c","#ff6b8a"] },
+    { id:"neon", name:"Neon", c:["#0b0b14","#3ef0ff","#b14dff","#ff2e97"] },
+    { id:"ocean", name:"Ocean", c:["#e4f4ff","#4cc9f0","#1d4ed8","#ff7a59"] },
+    { id:"forest", name:"Forest", c:["#e8f3e4","#c6e86b","#2f7d4f","#e0603d"] },
+    { id:"sunset", name:"Sunset", c:["#ffe9dc","#ffb347","#e63e62","#ff4d6d"] },
+    { id:"bubblegum", name:"Bubblegum", c:["#ffe8f4","#8fd3ff","#ff5fa8","#fdf7c8"] },
+    { id:"mono", name:"Mono", c:["#f4f4f2","#e9e9e4","#111111","#d62828"] }
+  ];
+  const DEFAULT_SETTINGS = { theme:"sticker", reduceMotion:false, compact:false, flickSound:false };
+  let settings = { ...DEFAULT_SETTINGS };
+  try { settings = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("gibnet-settings") || "{}") }; } catch (e) {}
+  if (!THEMES.some(t => t.id === settings.theme)) settings.theme = "sticker";
+
+  $("themeGrid").innerHTML = THEMES.map(t => `
+    <button type="button" class="theme-card" data-theme-id="${t.id}">
+      <span class="theme-swatch" style="background:linear-gradient(135deg, ${t.c[0]} 0 38%, ${t.c[1]} 38% 60%, ${t.c[2]} 60% 80%, ${t.c[3]} 80%)"></span>
+      <span>${t.name}</span>
+    </button>`).join("");
+
+  function syncSettingsUI() {
+    $("themeGrid").querySelectorAll(".theme-card").forEach(card => {
+      card.classList.toggle("selected", card.dataset.themeId === settings.theme);
+    });
+    $("setReduceMotion").checked = settings.reduceMotion;
+    $("setCompact").checked = settings.compact;
+    $("setFlickSound").checked = settings.flickSound;
+    const name = currentProfile?.display_name || currentProfile?.username || currentUser?.email;
+    $("settingsAccount").textContent = currentUser ? "Signed in as " + name : "You're not signed in.";
+    $("settingsAuth").textContent = currentUser ? "Log out" : "Log in";
+  }
+
+  function applySettings() {
+    const root = document.documentElement;
+    root.dataset.theme = settings.theme;
+    root.classList.toggle("reduce-motion", settings.reduceMotion);
+    root.classList.toggle("compact", settings.compact);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = getComputedStyle(root).getPropertyValue("--bg").trim() || meta.content;
+    syncSettingsUI();
+  }
+
+  function saveSettings() {
+    try { localStorage.setItem("gibnet-settings", JSON.stringify(settings)); } catch (e) {}
+    applySettings();
+  }
+
+  $("settingsLink").addEventListener("click", e => {
+    e.preventDefault();
+    syncSettingsUI();
+    $("settingsModal").style.display = "flex";
+  });
+  $("closeSettings").addEventListener("click", () => { $("settingsModal").style.display = "none"; });
+  $("settingsModal").addEventListener("click", e => {
+    if (e.target === $("settingsModal")) $("settingsModal").style.display = "none";
+  });
+  $("themeGrid").addEventListener("click", e => {
+    const card = e.target.closest(".theme-card");
+    if (!card) return;
+    settings.theme = card.dataset.themeId;
+    saveSettings();
+  });
+  $("setReduceMotion").addEventListener("change", e => { settings.reduceMotion = e.target.checked; saveSettings(); });
+  $("setCompact").addEventListener("change", e => { settings.compact = e.target.checked; saveSettings(); });
+  $("setFlickSound").addEventListener("change", e => { settings.flickSound = e.target.checked; saveSettings(); });
+  $("settingsEditProfile").addEventListener("click", () => {
+    $("settingsModal").style.display = "none";
+    openProfileModal();
+  });
+  $("settingsAuth").addEventListener("click", async () => {
+    $("settingsModal").style.display = "none";
+    if (currentUser) await logOut();
+    else openAuthModal();
+  });
+  $("resetSettings").addEventListener("click", () => {
+    settings = { ...DEFAULT_SETTINGS };
+    saveSettings();
+  });
+  applySettings();
 
   function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, (c) => ({
@@ -1095,6 +1203,9 @@
   }
 
   async function openShorts() {
+    shortsMuted = !settings.flickSound;
+    $("shortsSound").textContent = shortsMuted ? "🔇" : "🔊";
+    $("shortsSound").setAttribute("aria-label", shortsMuted ? "Turn sound on" : "Turn sound off");
     $("shortsView").classList.add("open");
     document.body.style.overflow = "hidden";
     await loadShorts();

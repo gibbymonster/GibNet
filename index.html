@@ -9,817 +9,1094 @@
   <meta name="description" content="GibNet is your place to connect, share, and discover.">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    .feed-tabs { display:flex; gap:8px; margin:16px 0; }
+    .feed-tabs button, .small-button {
+      border:1px solid var(--border); border-radius:9px;
+      padding:8px 13px; cursor:pointer; background:var(--surface-light);
+      color:var(--text);
+    }
+    .feed-tabs button.active, .small-button.active {
+      background:var(--orange); color:#171513; border-color:var(--orange);
+    }
+    .post-header { display:flex; align-items:center; gap:12px; }
+    .post-author { cursor:pointer; }
+    .post-author:hover { color:var(--orange); }
+    .avatar { flex-shrink:0; }
+    .post-media { display:block; max-width:100%; max-height:520px; margin-top:14px; border-radius:12px; }
+    .post-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:14px; }
+    .post-actions button, .comment-button {
+      cursor:pointer; border:0; background:transparent; color:var(--muted);
+      padding:7px 9px; border-radius:8px;
+    }
+    .post-actions button:hover, .comment-button:hover { color:var(--orange); background:var(--surface-light); }
+    .comment-area { border-top:1px solid var(--border); margin-top:14px; padding-top:12px; }
+    .comment { margin:12px 0; padding:10px; background:var(--surface-light); border-radius:10px; }
+    .comment-replies { margin-left:22px; border-left:2px solid var(--border); padding-left:10px; }
+    .comment-form { display:flex; gap:8px; margin-top:10px; }
+    .comment-form input { flex:1; min-width:0; }
+    .reply-form { display:flex; gap:7px; margin-top:8px; }
+    .reply-form input { flex:1; min-width:0; }
+    .profile-cover { display:flex; align-items:center; gap:16px; margin:15px 0; }
+    .profile-large-avatar { width:90px; height:90px; border-radius:50%; object-fit:cover; border:2px solid var(--orange); }
+    .profile-bio { white-space:pre-wrap; overflow-wrap:anywhere; }
+    .media-preview { max-width:100%; max-height:220px; margin-top:10px; border-radius:10px; display:none; }
+    .muted { overflow-wrap:anywhere; }
+    .hidden { display:none !important; }
+    .modal-content { max-height:90vh; overflow-y:auto; }
+    .profile-posts { margin-top:20px; }
+    .inline-link { color:var(--orange); cursor:pointer; }
+    .file-label { display:inline-block; cursor:pointer; padding:9px 12px; border:1px solid var(--border); border-radius:9px; margin-top:10px; }
+    .file-label:hover { border-color:var(--orange); }
+    .composer-media-name { font-size:12px; color:var(--muted); margin-top:6px; }
+  </style>
 </head>
 <body>
-  <div class="app">
-    <aside class="sidebar">
-      <div class="logo">Gib<span>Net</span></div>
-      <nav class="nav">
-        <a href="#" class="active" id="homeLink">🏠 Home</a>
-        <a href="#feed">🌎 Explore</a>
-        <a href="#feed">🔥 Trending</a>
-        <a href="#" id="profileLink">👤 Profile</a>
-        <a href="#" id="loginNav">🔐 Log in</a>
-        <button id="logoutButton" style="display:none;">🚪 Log out</button>
-      </nav>
-      <div style="margin-top:25px;">
-        <button class="btn" id="sidebarPostButton" style="width:100%;">+ Create Post</button>
-      </div>
-      <div class="muted" style="margin-top:30px;font-size:12px;">GibNet © 2026</div>
-    </aside>
-
-    <main class="main-content">
-      <header class="topbar">
-        <h1>Home</h1>
-        <div id="accountStatus" class="muted">Not logged in</div>
-      </header>
-
-      <section class="card">
-        <h2 style="margin-top:0;">Welcome to <span style="color:#f28c28;">GibNet</span></h2>
-        <p class="muted">Your world. Your network. Share what's happening.</p>
-        <button class="btn" id="welcomeLoginButton">Join GibNet</button>
-      </section>
-
-      <section class="post-composer" id="composer">
-        <h2 style="margin-top:0;">Create a post</h2>
-        <textarea id="postInput" maxlength="2000" placeholder="What's happening?"></textarea>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:12px;">
-          <span class="muted" id="characterCount">0 / 2000</span>
-          <button class="btn" id="publishButton">Publish Post</button>
-        </div>
-        <p id="postMessage" class="muted" aria-live="polite"></p>
-      </section>
-
-      <section id="feed">
-        <div class="topbar">
-          <h2>Latest Posts</h2>
-          <button class="btn btn-secondary" id="refreshButton">↻ Refresh</button>
-        </div>
-        <div id="posts">
-          <div class="card empty">Loading GibNet...</div>
-        </div>
-      </section>
-    </main>
-
-    <aside class="right-sidebar">
-      <section class="widget">
-        <h2>About GibNet</h2>
-        <p>A place to share ideas, meet people, and be part of something.</p>
-      </section>
-      <section class="widget">
-        <h2>Community</h2>
-        <p>Be respectful. Be creative. Be yourself.</p>
-      </section>
-      <section class="widget">
-        <h2>Your Account</h2>
-        <p id="sidebarAccountStatus">Log in or create an account to start posting.</p>
-        <button class="btn" id="sidebarLoginButton" style="width:100%;">Log in / Sign up</button>
-      </section>
-    </aside>
-  </div>
-
-  <!-- LOGIN / SIGNUP MODAL -->
-  <div class="modal-overlay" id="authModal" style="display:none;">
-    <div class="modal-content">
-      <button id="closeModal" style="float:right;background:none;border:0;color:white;font-size:22px;" aria-label="Close">×</button>
-      <h2>Welcome to GibNet</h2>
-      <div style="display:flex;gap:10px;margin-bottom:20px;">
-        <button class="btn" id="showLogin" style="flex:1;">Log in</button>
-        <button class="btn btn-secondary" id="showSignup" style="flex:1;">Sign up</button>
-      </div>
-      <form id="loginForm">
-        <input type="email" id="loginEmail" placeholder="Email address" autocomplete="email" required>
-        <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" required>
-        <button class="btn" type="submit" style="width:100%;">Log in</button>
-      </form>
-      <form id="signupForm" style="display:none;">
-        <input type="text" id="signupUsername" placeholder="Username" maxlength="24" autocomplete="username" required>
-        <input type="text" id="signupDisplayName" placeholder="Display name" maxlength="40" required>
-        <input type="email" id="signupEmail" placeholder="Email address" autocomplete="email" required>
-        <input type="password" id="signupPassword" placeholder="Password (at least 6 characters)" minlength="6" autocomplete="new-password" required>
-        <button class="btn" type="submit" style="width:100%;">Create Account</button>
-      </form>
-      <p id="authMessage" class="muted" aria-live="polite"></p>
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo">Gib<span>Net</span></div>
+    <nav class="nav">
+      <a href="#" class="active" id="homeLink">🏠 Home</a>
+      <a href="#feed" id="exploreLink">🌎 Explore</a>
+      <a href="#feed" id="followingLink">👥 Following</a>
+      <a href="#" id="profileLink">👤 My Profile</a>
+      <a href="#" id="loginNav">🔐 Log in</a>
+      <button id="logoutButton" style="display:none;">🚪 Log out</button>
+    </nav>
+    <div style="margin-top:25px;">
+      <button class="btn" id="sidebarPostButton" style="width:100%;">+ Create Post</button>
     </div>
-  </div>
+    <div class="muted" style="margin-top:30px;font-size:12px;">GibNet © 2026</div>
+  </aside>
 
-  <!-- PROFILE EDITOR -->
-  <div class="modal-overlay" id="profileModal" style="display:none;">
-    <div class="modal-content" style="max-width:520px;width:calc(100% - 32px);">
-      <button id="closeProfileModal" style="float:right;background:none;border:0;color:white;font-size:22px;" aria-label="Close">×</button>
-      <h2>Edit your profile</h2>
-      <form id="profileForm">
-        <div style="display:flex;align-items:center;gap:16px;margin:16px 0;">
-          <img id="avatarPreview" alt="Profile picture preview" src="" style="width:88px;height:88px;border-radius:50%;object-fit:cover;background:#2b2621;border:2px solid #f28c28;display:none;">
-          <div id="avatarFallback" class="avatar" style="width:88px;height:88px;display:flex;align-items:center;justify-content:center;font-size:30px;">?</div>
-          <div style="flex:1;min-width:0;">
-            <label for="profileAvatar" style="display:block;margin-bottom:8px;">Profile picture</label>
-            <input id="profileAvatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
-            <small class="muted">PNG, JPG, WEBP, or GIF. Maximum 5 MB.</small>
-          </div>
-        </div>
-        <label for="profileUsername">Username</label>
-        <input id="profileUsername" type="text" maxlength="24" autocomplete="username" required>
-        <label for="profileDisplayName">Display name</label>
-        <input id="profileDisplayName" type="text" maxlength="40" required>
-        <label for="profileBio">Bio</label>
-        <textarea id="profileBio" maxlength="160" rows="4" placeholder="Tell people a little about yourself..."></textarea>
-        <p class="muted" style="font-size:12px;">Your username must be 3–24 characters and use only letters, numbers, or underscores. Your profile picture is publicly visible.</p>
-        <button class="btn" id="saveProfileButton" type="submit" style="width:100%;">Save Profile</button>
-      </form>
-      <p id="profileMessage" class="muted" aria-live="polite"></p>
+  <main class="main-content">
+    <header class="topbar">
+      <h1 id="pageHeading">Home</h1>
+      <div id="accountStatus" class="muted">Not logged in</div>
+    </header>
+
+    <section class="card" id="welcomeCard">
+      <h2 style="margin-top:0;">Welcome to <span style="color:#f28c28;">GibNet</span></h2>
+      <p class="muted">Your world. Your network. Share what's happening.</p>
+      <button class="btn" id="welcomeLoginButton">Join GibNet</button>
+    </section>
+
+    <section class="post-composer" id="composer">
+      <h2 style="margin-top:0;">Create a post</h2>
+      <textarea id="postInput" maxlength="2000" placeholder="What's happening?"></textarea>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;">
+        <label class="file-label" for="postMedia">📷 Add photo or video</label>
+        <input id="postMedia" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" hidden>
+        <span class="muted" id="characterCount">0 / 2000</span>
+      </div>
+      <div id="mediaPreviewArea">
+        <img id="postImagePreview" class="media-preview" alt="Post image preview">
+        <video id="postVideoPreview" class="media-preview" controls></video>
+        <div id="mediaFileName" class="composer-media-name"></div>
+        <button id="removeMediaButton" class="small-button hidden" type="button">Remove attachment</button>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+        <button class="btn" id="publishButton">Publish Post</button>
+      </div>
+      <p id="postMessage" class="muted" aria-live="polite"></p>
+    </section>
+
+    <section id="feed">
+      <div class="topbar">
+        <h2 id="feedHeading">Latest Posts</h2>
+        <button class="btn btn-secondary" id="refreshButton">↻ Refresh</button>
+      </div>
+      <div class="feed-tabs">
+        <button id="allFeedButton" class="active">Explore</button>
+        <button id="followingFeedButton">Following</button>
+      </div>
+      <div id="posts"><div class="card empty">Loading GibNet...</div></div>
+    </section>
+  </main>
+
+  <aside class="right-sidebar">
+    <section class="widget">
+      <h2>About GibNet</h2>
+      <p>A place to share ideas, meet people, and be part of something.</p>
+    </section>
+    <section class="widget">
+      <h2>Community</h2>
+      <p>Be respectful. Be creative. Be yourself.</p>
+    </section>
+    <section class="widget">
+      <h2>Your Account</h2>
+      <p id="sidebarAccountStatus">Log in or create an account to start posting.</p>
+      <button class="btn" id="sidebarLoginButton" style="width:100%;">Log in / Sign up</button>
+    </section>
+  </aside>
+</div>
+
+<!-- LOGIN / SIGNUP -->
+<div class="modal-overlay" id="authModal" style="display:none;">
+  <div class="modal-content">
+    <button id="closeModal" style="float:right;background:none;border:0;color:white;font-size:22px;" aria-label="Close">×</button>
+    <h2>Welcome to GibNet</h2>
+    <div style="display:flex;gap:10px;margin-bottom:20px;">
+      <button class="btn" id="showLogin" style="flex:1;">Log in</button>
+      <button class="btn btn-secondary" id="showSignup" style="flex:1;">Sign up</button>
     </div>
+    <form id="loginForm">
+      <input type="email" id="loginEmail" placeholder="Email address" autocomplete="email" required>
+      <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" required>
+      <button class="btn" type="submit" style="width:100%;">Log in</button>
+    </form>
+    <form id="signupForm" style="display:none;">
+      <input type="text" id="signupUsername" placeholder="Username" maxlength="24" autocomplete="username" required>
+      <input type="text" id="signupDisplayName" placeholder="Display name" maxlength="40" required>
+      <input type="email" id="signupEmail" placeholder="Email address" autocomplete="email" required>
+      <input type="password" id="signupPassword" placeholder="Password (at least 6 characters)" minlength="6" autocomplete="new-password" required>
+      <button class="btn" type="submit" style="width:100%;">Create Account</button>
+    </form>
+    <p id="authMessage" class="muted" aria-live="polite"></p>
   </div>
+</div>
 
-  <script>
-    // SUPABASE CONNECTION
-    const SUPABASE_URL = "https://iouuvpnaoyooxargdurm.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_BbzLzSCmMhrmMBhtGBbsVA_aiBkXPc3";
+<!-- EDIT MY PROFILE -->
+<div class="modal-overlay" id="profileModal" style="display:none;">
+  <div class="modal-content" style="max-width:520px;width:calc(100% - 32px);">
+    <button id="closeProfileModal" style="float:right;background:none;border:0;color:white;font-size:22px;" aria-label="Close">×</button>
+    <h2>Edit your profile</h2>
+    <form id="profileForm">
+      <div class="profile-cover">
+        <img id="avatarPreview" class="profile-large-avatar" alt="Profile picture preview" src="" style="display:none;">
+        <div id="avatarFallback" class="avatar" style="width:90px;height:90px;display:flex;align-items:center;justify-content:center;font-size:30px;">?</div>
+        <div style="flex:1;min-width:0;">
+          <label for="profileAvatar">Profile picture</label>
+          <input id="profileAvatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+          <small class="muted">PNG, JPG, WEBP, or GIF. Maximum 5 MB.</small>
+        </div>
+      </div>
+      <label for="profileUsername">Username</label>
+      <input id="profileUsername" type="text" maxlength="24" required>
+      <label for="profileDisplayName">Display name</label>
+      <input id="profileDisplayName" type="text" maxlength="40" required>
+      <label for="profileBio">Bio</label>
+      <textarea id="profileBio" maxlength="160" rows="4" placeholder="Tell people a little about yourself..."></textarea>
+      <p class="muted" style="font-size:12px;">Username must be 3–24 characters and use only letters, numbers, or underscores. Your profile picture is publicly visible.</p>
+      <button class="btn" id="saveProfileButton" type="submit" style="width:100%;">Save Profile</button>
+    </form>
+    <p id="profileMessage" class="muted" aria-live="polite"></p>
+  </div>
+</div>
 
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+<!-- VIEW OTHER PROFILES -->
+<div class="modal-overlay" id="viewProfileModal" style="display:none;">
+  <div class="modal-content" style="max-width:650px;width:calc(100% - 32px);">
+    <button id="closeViewProfile" style="float:right;background:none;border:0;color:white;font-size:22px;" aria-label="Close">×</button>
+    <div id="viewProfileContent">Loading profile...</div>
+  </div>
+</div>
 
-    // GLOBAL VARIABLES AND HELPERS
-    const $ = (id) => document.getElementById(id);
-    let currentUser = null;
-    let currentProfile = null;
-    let feedLoading = false;
+<script>
+  // SUPABASE CONNECTION
+  const SUPABASE_URL = "https://iouuvpnaoyooxargdurm.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_BbzLzSCmMhrmMBhtGBbsVA_aiBkXPc3";
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    function escapeHTML(value) {
-      return String(value ?? "").replace(/[&<>"']/g, (character) => {
-        const replacements = {
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#039;"
-        };
-        return replacements[character];
-      });
+  const $ = (id) => document.getElementById(id);
+  let currentUser = null;
+  let currentProfile = null;
+  let feedLoading = false;
+  let activeFeed = "all";
+  let selectedPostMedia = null;
+  let viewedProfileId = null;
+  let followingIds = new Set();
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+      "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;"
+    })[c]);
+  }
+
+  function showMessage(id, message, isError = false) {
+    const el = $(id);
+    el.textContent = message;
+    el.style.color = isError ? "#e65b50" : "#f28c28";
+  }
+
+  function avatarHTML(profile, sizeClass = "avatar") {
+    const name = profile?.display_name || profile?.username || "?";
+    if (profile?.avatar_url) {
+      return `<img class="${sizeClass}" src="${escapeHTML(profile.avatar_url)}" alt="${escapeHTML(name)}" style="object-fit:cover;">`;
+    }
+    return `<div class="${sizeClass}">${escapeHTML(name.charAt(0).toUpperCase())}</div>`;
+  }
+
+  function openAuthModal() {
+    $("authModal").style.display = "flex";
+    showLoginForm();
+  }
+
+  function closeAuthModal() {
+    $("authModal").style.display = "none";
+    showMessage("authMessage", "");
+  }
+
+  function showLoginForm() {
+    $("loginForm").style.display = "block";
+    $("signupForm").style.display = "none";
+    $("showLogin").className = "btn";
+    $("showSignup").className = "btn btn-secondary";
+    showMessage("authMessage", "");
+  }
+
+  function showSignupForm() {
+    $("loginForm").style.display = "none";
+    $("signupForm").style.display = "block";
+    $("showLogin").className = "btn btn-secondary";
+    $("showSignup").className = "btn";
+    showMessage("authMessage", "");
+  }
+
+  async function loadAccount() {
+    const { data, error } = await db.auth.getUser();
+    if (error) console.error("Account error:", error);
+    currentUser = data?.user || null;
+    if (currentUser) await loadProfile();
+    else currentProfile = null;
+    updateAccountUI();
+  }
+
+  async function loadProfile() {
+    if (!currentUser) return;
+    const { data, error } = await db.from("profiles")
+      .select("id, username, display_name, bio, avatar_url")
+      .eq("id", currentUser.id).maybeSingle();
+    if (error) {
+      console.error("Profile error:", error);
+      currentProfile = null;
+      return;
+    }
+    currentProfile = data;
+  }
+
+  function updateAccountUI() {
+    if (currentUser) {
+      const name = currentProfile?.display_name || currentProfile?.username || currentUser.email;
+      $("accountStatus").textContent = name;
+      $("sidebarAccountStatus").textContent = "Logged in as " + name;
+      $("logoutButton").style.display = "block";
+      $("loginNav").style.display = "none";
+      $("sidebarLoginButton").style.display = "none";
+      $("welcomeLoginButton").style.display = "none";
+    } else {
+      $("accountStatus").textContent = "Not logged in";
+      $("sidebarAccountStatus").textContent = "Log in or create an account to start posting.";
+      $("logoutButton").style.display = "none";
+      $("loginNav").style.display = "flex";
+      $("sidebarLoginButton").style.display = "block";
+      $("welcomeLoginButton").style.display = "inline-block";
+    }
+  }
+
+  // SIGN UP
+  async function signUp(event) {
+    event.preventDefault();
+    const username = $("signupUsername").value.trim().toLowerCase();
+    const displayName = $("signupDisplayName").value.trim();
+    const email = $("signupEmail").value.trim();
+    const password = $("signupPassword").value;
+
+    if (!/^[a-zA-Z0-9_]{3,24}$/.test(username)) {
+      showMessage("authMessage", "Username must be 3–24 characters and use only letters, numbers, or underscores.", true);
+      return;
     }
 
-    function showMessage(elementId, message, isError = false) {
-      const element = $(elementId);
-      element.textContent = message;
-      element.style.color = isError ? "#e65b50" : "#f28c28";
+    showMessage("authMessage", "Creating your account...");
+    const { data, error } = await db.auth.signUp({
+      email, password,
+      options: { data: { username, display_name: displayName } }
+    });
+
+    if (error) {
+      showMessage("authMessage", error.message, true);
+      return;
     }
 
-    // AUTH MODAL CONTROLS
-    function openAuthModal() {
-      $("authModal").style.display = "flex";
-      showLoginForm();
-    }
-
-    function closeAuthModal() {
-      $("authModal").style.display = "none";
-      showMessage("authMessage", "");
-    }
-
-    function showLoginForm() {
-      $("loginForm").style.display = "block";
-      $("signupForm").style.display = "none";
-      $("showLogin").className = "btn";
-      $("showSignup").className = "btn btn-secondary";
-      showMessage("authMessage", "");
-    }
-
-    function showSignupForm() {
-      $("loginForm").style.display = "none";
-      $("signupForm").style.display = "block";
-      $("showLogin").className = "btn btn-secondary";
-      $("showSignup").className = "btn";
-      showMessage("authMessage", "");
-    }
-
-    // ACCOUNT AND PROFILE
-    async function loadAccount() {
-      const { data, error } = await db.auth.getUser();
-      if (error) console.error("Account error:", error);
-
-      currentUser = data?.user || null;
-      if (currentUser) {
-        await loadProfile();
-      } else {
-        currentProfile = null;
-      }
-      updateAccountUI();
-    }
-
-    async function loadProfile() {
-      if (!currentUser) return;
-      const userId = currentUser.id;
-
-      const { data, error } = await db
-        .from("profiles")
-        .select("id, username, display_name, bio, avatar_url")
-        .eq("id", userId)
-        .maybeSingle();
-
-      if (error) {
-        console.error("Profile error:", error);
-        currentProfile = null;
-        return;
-      }
-
-      if (currentUser?.id === userId) currentProfile = data;
-    }
-
-    function updateAccountUI() {
-      if (currentUser) {
-        const displayName =
-          currentProfile?.display_name ||
-          currentProfile?.username ||
-          currentUser.email;
-
-        $("accountStatus").textContent = displayName;
-        $("sidebarAccountStatus").textContent = "Logged in as " + displayName;
-        $("logoutButton").style.display = "block";
-        $("loginNav").style.display = "none";
-        $("sidebarLoginButton").style.display = "none";
-        $("welcomeLoginButton").style.display = "none";
-      } else {
-        $("accountStatus").textContent = "Not logged in";
-        $("sidebarAccountStatus").textContent = "Log in or create an account to start posting.";
-        $("logoutButton").style.display = "none";
-        $("loginNav").style.display = "flex";
-        $("sidebarLoginButton").style.display = "block";
-        $("welcomeLoginButton").style.display = "inline-block";
-      }
-    }
-
-    // SIGN UP
-    async function signUp(event) {
-      event.preventDefault();
-
-      const username = $("signupUsername").value.trim();
-      const displayName = $("signupDisplayName").value.trim();
-      const email = $("signupEmail").value.trim();
-      const password = $("signupPassword").value;
-
-      if (!/^[a-zA-Z0-9_]{3,24}$/.test(username)) {
-        showMessage("authMessage", "Username must be 3–24 characters and use only letters, numbers, or underscores.", true);
-        return;
-      }
-
-      if (password.length < 6) {
-        showMessage("authMessage", "Your password must be at least 6 characters.", true);
-        return;
-      }
-
-      showMessage("authMessage", "Creating your account...");
-
-      const { data, error } = await db.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            username: username,
-            display_name: displayName
-          }
-        }
-      });
-
-      if (error) {
-        showMessage("authMessage", error.message, true);
-        return;
-      }
-
-      if (data.session) {
-        currentUser = data.user;
-        await loadProfile();
-        updateAccountUI();
-        closeAuthModal();
-        await loadFeed();
-        alert("Welcome to GibNet!");
-      } else {
-        showMessage("authMessage", "Account created! Check your email to confirm your account before logging in.");
-      }
-    }
-
-    // LOG IN
-    async function logIn(event) {
-      event.preventDefault();
-      const email = $("loginEmail").value.trim();
-      const password = $("loginPassword").value;
-
-      showMessage("authMessage", "Logging in...");
-
-      const { data, error } = await db.auth.signInWithPassword({ email, password });
-
-      if (error) {
-        showMessage("authMessage", error.message, true);
-        return;
-      }
-
+    if (data.session) {
       currentUser = data.user;
       await loadProfile();
       updateAccountUI();
       closeAuthModal();
       await loadFeed();
+      alert("Welcome to GibNet!");
+    } else {
+      showMessage("authMessage", "Account created! Check your email to confirm your account before logging in.");
     }
+  }
 
-    // LOG OUT
-    async function logOut() {
-      const { error } = await db.auth.signOut();
-      if (error) {
-        alert("Could not log out: " + error.message);
-        return;
-      }
-
-      currentUser = null;
-      currentProfile = null;
-      updateAccountUI();
-      await loadFeed();
-    }
-
-    // PROFILE EDITING AND AVATAR UPLOADS
-    function openProfileModal() {
-      if (!currentUser) {
-        openAuthModal();
-        showMessage("authMessage", "Log in to edit your profile.");
-        return;
-      }
-
-      $("profileUsername").value = currentProfile?.username || "";
-      $("profileDisplayName").value = currentProfile?.display_name || "";
-      $("profileBio").value = currentProfile?.bio || "";
-      $("profileAvatar").value = "";
-      updateAvatarPreview(currentProfile?.avatar_url || "");
-      showMessage("profileMessage", "");
-      $("profileModal").style.display = "flex";
-    }
-
-    function closeProfileModal() {
-      $("profileModal").style.display = "none";
-      $("profileAvatar").value = "";
-      showMessage("profileMessage", "");
-    }
-
-    function updateAvatarPreview(url) {
-      const image = $("avatarPreview");
-      const fallback = $("avatarFallback");
-
-      if (url) {
-        image.src = url;
-        image.style.display = "block";
-        fallback.style.display = "none";
-      } else {
-        image.removeAttribute("src");
-        image.style.display = "none";
-        fallback.textContent = (currentProfile?.display_name || currentProfile?.username || "?").charAt(0).toUpperCase();
-        fallback.style.display = "flex";
-      }
-    }
-
-    $("profileAvatar").addEventListener("change", () => {
-      const file = $("profileAvatar").files?.[0];
-
-      if (!file) {
-        updateAvatarPreview(currentProfile?.avatar_url || "");
-        return;
-      }
-
-      if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
-        showMessage("profileMessage", "Please choose a JPG, PNG, WEBP, or GIF image.", true);
-        $("profileAvatar").value = "";
-        return;
-      }
-
-      if (file.size > 5 * 1024 * 1024) {
-        showMessage("profileMessage", "That image is larger than 5 MB. Please choose a smaller file.", true);
-        $("profileAvatar").value = "";
-        return;
-      }
-
-      const previewUrl = URL.createObjectURL(file);
-      updateAvatarPreview(previewUrl);
+  // LOG IN / OUT
+  async function logIn(event) {
+    event.preventDefault();
+    showMessage("authMessage", "Logging in...");
+    const { data, error } = await db.auth.signInWithPassword({
+      email: $("loginEmail").value.trim(),
+      password: $("loginPassword").value
     });
+    if (error) {
+      showMessage("authMessage", error.message, true);
+      return;
+    }
+    currentUser = data.user;
+    await loadProfile();
+    updateAccountUI();
+    closeAuthModal();
+    await loadFeed();
+  }
 
-    async function saveProfile(event) {
-      event.preventDefault();
-      if (!currentUser) return;
+  async function logOut() {
+    const { error } = await db.auth.signOut();
+    if (error) {
+      alert("Could not log out: " + error.message);
+      return;
+    }
+    currentUser = null;
+    currentProfile = null;
+    followingIds = new Set();
+    updateAccountUI();
+    await loadFeed();
+  }
 
-      const username = $("profileUsername").value.trim().toLowerCase();
-      const displayName = $("profileDisplayName").value.trim();
-      const bio = $("profileBio").value.trim();
-      const file = $("profileAvatar").files?.[0];
+  // EDIT PROFILE AND AVATAR
+  function openProfileModal() {
+    if (!currentUser) {
+      openAuthModal();
+      showMessage("authMessage", "Log in to edit your profile.");
+      return;
+    }
+    $("profileUsername").value = currentProfile?.username || "";
+    $("profileDisplayName").value = currentProfile?.display_name || "";
+    $("profileBio").value = currentProfile?.bio || "";
+    $("profileAvatar").value = "";
+    updateAvatarPreview(currentProfile?.avatar_url || "");
+    showMessage("profileMessage", "");
+    $("profileModal").style.display = "flex";
+  }
 
-      if (!/^[a-zA-Z0-9_]{3,24}$/.test(username)) {
-        showMessage("profileMessage", "Username must be 3–24 characters and use only letters, numbers, or underscores.", true);
-        return;
-      }
+  function closeProfileModal() {
+    $("profileModal").style.display = "none";
+    $("profileAvatar").value = "";
+    showMessage("profileMessage", "");
+  }
 
-      if (!displayName) {
-        showMessage("profileMessage", "Please enter a display name.", true);
-        return;
-      }
+  function updateAvatarPreview(url) {
+    if (url) {
+      $("avatarPreview").src = url;
+      $("avatarPreview").style.display = "block";
+      $("avatarFallback").style.display = "none";
+    } else {
+      $("avatarPreview").removeAttribute("src");
+      $("avatarPreview").style.display = "none";
+      $("avatarFallback").textContent =
+        (currentProfile?.display_name || currentProfile?.username || "?").charAt(0).toUpperCase();
+      $("avatarFallback").style.display = "flex";
+    }
+  }
 
-      const saveButton = $("saveProfileButton");
-      saveButton.disabled = true;
-      saveButton.textContent = "Saving...";
-      showMessage("profileMessage", "Saving your profile...");
+  $("profileAvatar").addEventListener("change", () => {
+    const file = $("profileAvatar").files?.[0];
+    if (!file) {
+      updateAvatarPreview(currentProfile?.avatar_url || "");
+      return;
+    }
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
+      showMessage("profileMessage", "Please choose a JPG, PNG, WEBP, or GIF image.", true);
+      $("profileAvatar").value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showMessage("profileMessage", "That image is larger than 5 MB.", true);
+      $("profileAvatar").value = "";
+      return;
+    }
+    updateAvatarPreview(URL.createObjectURL(file));
+  });
 
-      try {
-        let avatarUrl = currentProfile?.avatar_url || null;
+  async function saveProfile(event) {
+    event.preventDefault();
+    if (!currentUser) return;
 
-        if (file) {
-          const extensionByType = {
-            "image/jpeg": "jpg",
-            "image/png": "png",
-            "image/webp": "webp",
-            "image/gif": "gif"
-          };
+    const username = $("profileUsername").value.trim().toLowerCase();
+    const displayName = $("profileDisplayName").value.trim();
+    const bio = $("profileBio").value.trim();
+    const file = $("profileAvatar").files?.[0];
 
-          const extension = extensionByType[file.type];
-          const filePath = `${currentUser.id}/avatar.${extension}`;
-
-          const { error: uploadError } = await db.storage
-            .from("avatars")
-            .upload(filePath, file, {
-              upsert: true,
-              contentType: file.type,
-              cacheControl: "3600"
-            });
-
-          if (uploadError) throw uploadError;
-
-          const { data: publicUrlData } = db.storage
-            .from("avatars")
-            .getPublicUrl(filePath);
-
-          avatarUrl = `${publicUrlData.publicUrl}?v=${Date.now()}`;
-        }
-
-        const { data, error } = await db
-          .from("profiles")
-          .update({
-            username,
-            display_name: displayName,
-            bio,
-            avatar_url: avatarUrl
-          })
-          .eq("id", currentUser.id)
-          .select("id, username, display_name, bio, avatar_url")
-          .single();
-
-        if (error) throw error;
-
-        currentProfile = data;
-        updateAccountUI();
-        closeProfileModal();
-        await loadFeed();
-        alert("Your GibNet profile has been updated!");
-      } catch (error) {
-        console.error("Profile save error:", error);
-
-        let message = error.message || "Unknown error";
-        if (error.code === "23505") {
-          message = "That username is already taken. Please choose another one.";
-        }
-
-        showMessage("profileMessage", "Could not save profile: " + message, true);
-      } finally {
-        saveButton.disabled = false;
-        saveButton.textContent = "Save Profile";
-      }
+    if (!/^[a-zA-Z0-9_]{3,24}$/.test(username)) {
+      showMessage("profileMessage", "Username must be 3–24 characters and use only letters, numbers, or underscores.", true);
+      return;
+    }
+    if (!displayName) {
+      showMessage("profileMessage", "Please enter a display name.", true);
+      return;
     }
 
-    // CREATE POSTS
-    async function createPost() {
-      if (!currentUser) {
-        openAuthModal();
-        showMessage("authMessage", "Log in or create an account before posting.");
-        return;
-      }
+    const button = $("saveProfileButton");
+    button.disabled = true;
+    button.textContent = "Saving...";
 
-      const content = $("postInput").value.trim();
+    try {
+      let avatarUrl = currentProfile?.avatar_url || null;
 
-      if (!content) {
-        showMessage("postMessage", "Write something before publishing.", true);
-        return;
-      }
-
-      if (content.length > 2000) {
-        showMessage("postMessage", "Your post is too long.", true);
-        return;
-      }
-
-      $("publishButton").disabled = true;
-      $("publishButton").textContent = "Publishing...";
-
-      const { error } = await db
-        .from("posts")
-        .insert({
-          user_id: currentUser.id,
-          content: content
+      if (file) {
+        const extensions = {
+          "image/jpeg":"jpg", "image/png":"png",
+          "image/webp":"webp", "image/gif":"gif"
+        };
+        const path = `${currentUser.id}/avatar.${extensions[file.type]}`;
+        const { error: uploadError } = await db.storage.from("avatars").upload(path, file, {
+          upsert: true, contentType: file.type, cacheControl: "3600"
         });
-
-      $("publishButton").disabled = false;
-      $("publishButton").textContent = "Publish Post";
-
-      if (error) {
-        console.error("Post creation error:", error);
-        showMessage("postMessage", "Could not publish: " + error.message, true);
-        return;
+        if (uploadError) throw uploadError;
+        const { data } = db.storage.from("avatars").getPublicUrl(path);
+        avatarUrl = `${data.publicUrl}?v=${Date.now()}`;
       }
+
+      const { data, error } = await db.from("profiles").update({
+        username, display_name:displayName, bio, avatar_url:avatarUrl
+      }).eq("id", currentUser.id)
+        .select("id, username, display_name, bio, avatar_url").single();
+
+      if (error) throw error;
+      currentProfile = data;
+      updateAccountUI();
+      closeProfileModal();
+      await loadFeed();
+      alert("Your GibNet profile has been updated!");
+    } catch (error) {
+      console.error("Profile save error:", error);
+      const message = error.code === "23505"
+        ? "That username is already taken. Please choose another one."
+        : (error.message || "Unknown error");
+      showMessage("profileMessage", "Could not save profile: " + message, true);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Save Profile";
+    }
+  }
+
+  // FOLLOWING
+  async function loadFollowingIds() {
+    followingIds = new Set();
+    if (!currentUser) return;
+
+    const { data, error } = await db.from("follows")
+      .select("following_id").eq("follower_id", currentUser.id);
+
+    if (error) {
+      console.error("Following lookup error:", error);
+      return;
+    }
+    (data || []).forEach(row => followingIds.add(row.following_id));
+  }
+
+  async function toggleFollow(userId, button) {
+    if (!currentUser) {
+      openAuthModal();
+      showMessage("authMessage", "Log in to follow people.");
+      return;
+    }
+    if (userId === currentUser.id) return;
+
+    button.disabled = true;
+    const alreadyFollowing = followingIds.has(userId);
+
+    try {
+      let result;
+      if (alreadyFollowing) {
+        result = await db.from("follows").delete()
+          .eq("follower_id", currentUser.id).eq("following_id", userId);
+      } else {
+        result = await db.from("follows").insert({
+          follower_id:currentUser.id, following_id:userId
+        });
+      }
+      if (result.error) throw result.error;
+
+      if (alreadyFollowing) followingIds.delete(userId);
+      else followingIds.add(userId);
+
+      button.textContent = followingIds.has(userId) ? "Following" : "Follow";
+      button.classList.toggle("active", followingIds.has(userId));
+
+      if (activeFeed === "following") await loadFeed();
+    } catch (error) {
+      alert("Could not update follow: " + error.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  // VIEW A PROFILE
+  async function viewProfile(userId) {
+    viewedProfileId = userId;
+    $("viewProfileModal").style.display = "flex";
+    $("viewProfileContent").innerHTML = '<p class="muted">Loading profile...</p>';
+
+    try {
+      const { data: profile, error } = await db.from("profiles")
+        .select("id, username, display_name, bio, avatar_url")
+        .eq("id", userId).single();
+      if (error) throw error;
+
+      const { count: followerCount, error: followerError } = await db.from("follows")
+        .select("*", { count:"exact", head:true }).eq("following_id", userId);
+      if (followerError) console.warn("Follower count unavailable:", followerError);
+
+      const { count: followingCount, error: followingError } = await db.from("follows")
+        .select("*", { count:"exact", head:true }).eq("follower_id", userId);
+      if (followingError) console.warn("Following count unavailable:", followingError);
+
+      const ownProfile = currentUser?.id === userId;
+      const isFollowing = followingIds.has(userId);
+
+      $("viewProfileContent").innerHTML = `
+        <div class="profile-cover">
+          ${profile.avatar_url
+            ? `<img class="profile-large-avatar" src="${escapeHTML(profile.avatar_url)}" alt="Profile picture">`
+            : `<div class="avatar profile-large-avatar" style="display:flex;align-items:center;justify-content:center;font-size:30px;">${escapeHTML((profile.display_name || profile.username || "?").charAt(0).toUpperCase())}</div>`}
+          <div style="min-width:0;flex:1;">
+            <h2 style="margin:0;">${escapeHTML(profile.display_name || profile.username)}</h2>
+            <p class="muted" style="margin:4px 0;">@${escapeHTML(profile.username)}</p>
+            <p class="muted" style="font-size:13px;">${followerCount ?? 0} followers · ${followingCount ?? 0} following</p>
+          </div>
+        </div>
+        <p class="profile-bio">${escapeHTML(profile.bio || "This user hasn't added a bio yet.")}</p>
+        ${ownProfile
+          ? `<button class="btn" id="viewEditProfileButton">Edit Profile</button>`
+          : `<button class="btn ${isFollowing ? "btn-secondary" : ""}" id="viewFollowButton">${isFollowing ? "Following" : "Follow"}</button>`}
+        <div class="profile-posts">
+          <h3>Posts</h3>
+          <div id="profilePosts"><p class="muted">Loading posts...</p></div>
+        </div>
+      `;
+
+      if (ownProfile) {
+        $("viewEditProfileButton").addEventListener("click", () => {
+          $("viewProfileModal").style.display = "none";
+          openProfileModal();
+        });
+      } else {
+        $("viewFollowButton").addEventListener("click", (event) => {
+          toggleFollow(userId, event.currentTarget);
+        });
+      }
+
+      const { data: userPosts, error: postsError } = await db.from("posts")
+        .select("id, content, created_at, media_url, media_type")
+        .eq("user_id", userId).order("created_at", { ascending:false }).limit(30);
+      if (postsError) throw postsError;
+
+      const target = $("profilePosts");
+      if (!userPosts?.length) {
+        target.innerHTML = '<p class="muted">No posts yet.</p>';
+      } else {
+        target.innerHTML = userPosts.map(post => `
+          <article class="post-card" style="margin-bottom:12px;">
+            <small class="muted">${escapeHTML(new Date(post.created_at).toLocaleString())}</small>
+            <div class="post-content">${escapeHTML(post.content || "").replace(/\n/g, "<br>")}</div>
+            ${renderMedia(post)}
+          </article>
+        `).join("");
+      }
+    } catch (error) {
+      console.error("View profile error:", error);
+      $("viewProfileContent").innerHTML =
+        `<p class="muted">Could not load this profile: ${escapeHTML(error.message)}</p>`;
+    }
+  }
+
+  function closeViewProfile() {
+    $("viewProfileModal").style.display = "none";
+    viewedProfileId = null;
+  }
+
+  // POST MEDIA
+  function renderMedia(post) {
+    if (!post.media_url) return "";
+    const url = escapeHTML(post.media_url);
+    if (post.media_type === "video") {
+      return `<video class="post-media" src="${url}" controls preload="metadata"></video>`;
+    }
+    return `<img class="post-media" src="${url}" alt="Post attachment" loading="lazy">`;
+  }
+
+  function clearPostMedia() {
+    selectedPostMedia = null;
+    $("postMedia").value = "";
+    $("postImagePreview").style.display = "none";
+    $("postVideoPreview").style.display = "none";
+    $("postImagePreview").removeAttribute("src");
+    $("postVideoPreview").removeAttribute("src");
+    $("mediaFileName").textContent = "";
+    $("removeMediaButton").classList.add("hidden");
+  }
+
+  $("postMedia").addEventListener("change", () => {
+    const file = $("postMedia").files?.[0];
+    if (!file) {
+      clearPostMedia();
+      return;
+    }
+
+    const allowed = [
+      "image/jpeg", "image/png", "image/webp", "image/gif",
+      "video/mp4", "video/webm", "video/quicktime"
+    ];
+    if (!allowed.includes(file.type)) {
+      showMessage("postMessage", "That file type isn't supported. Choose an image or MP4, WEBM, or MOV video.", true);
+      clearPostMedia();
+      return;
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      showMessage("postMessage", "Your attachment must be 50 MB or smaller.", true);
+      clearPostMedia();
+      return;
+    }
+
+    selectedPostMedia = file;
+    const previewUrl = URL.createObjectURL(file);
+    $("mediaFileName").textContent = file.name;
+    $("removeMediaButton").classList.remove("hidden");
+
+    if (file.type.startsWith("image/")) {
+      $("postImagePreview").src = previewUrl;
+      $("postImagePreview").style.display = "block";
+      $("postVideoPreview").style.display = "none";
+    } else {
+      $("postVideoPreview").src = previewUrl;
+      $("postVideoPreview").style.display = "block";
+      $("postImagePreview").style.display = "none";
+    }
+    showMessage("postMessage", "");
+  });
+
+  // CREATE A POST
+  async function createPost() {
+    if (!currentUser) {
+      openAuthModal();
+      showMessage("authMessage", "Log in or create an account before posting.");
+      return;
+    }
+
+    const content = $("postInput").value.trim();
+    const file = selectedPostMedia;
+
+    if (!content && !file) {
+      showMessage("postMessage", "Write something or attach a photo/video before publishing.", true);
+      return;
+    }
+
+    const button = $("publishButton");
+    button.disabled = true;
+    button.textContent = "Publishing...";
+    showMessage("postMessage", "Publishing your post...");
+
+    try {
+      let mediaUrl = null;
+      let mediaType = null;
+
+      if (file) {
+        const extension = file.name.includes(".")
+          ? file.name.split(".").pop().toLowerCase()
+          : "file";
+        const filePath = `${currentUser.id}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
+
+        const { error: uploadError } = await db.storage.from("post-media").upload(filePath, file, {
+          contentType:file.type, cacheControl:"3600", upsert:false
+        });
+        if (uploadError) throw uploadError;
+
+        const { data: publicData } = db.storage.from("post-media").getPublicUrl(filePath);
+        mediaUrl = publicData.publicUrl;
+        mediaType = file.type.startsWith("video/") ? "video" : "image";
+      }
+
+      const { error } = await db.from("posts").insert({
+        user_id:currentUser.id,
+        content,
+        media_url:mediaUrl,
+        media_type:mediaType
+      });
+      if (error) throw error;
 
       $("postInput").value = "";
       $("characterCount").textContent = "0 / 2000";
+      clearPostMedia();
       showMessage("postMessage", "Your post was published!");
       await loadFeed();
+    } catch (error) {
+      console.error("Post creation error:", error);
+      showMessage("postMessage", "Could not publish: " + error.message, true);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Publish Post";
     }
+  }
 
-    // LOAD FEED AND LIKE COUNTS
-    async function loadFeed() {
-      if (feedLoading) return;
+  // LOAD COMMENTS AND REPLIES
+  function renderComment(comment, repliesByParent) {
+    const profile = Array.isArray(comment.profiles) ? comment.profiles[0] : comment.profiles;
+    const name = profile?.display_name || profile?.username || "Unknown";
+    const replies = repliesByParent[comment.id] || [];
 
-      feedLoading = true;
-      $("posts").innerHTML = '<div class="card empty">Loading posts...</div>';
-
-      try {
-        const { data: posts, error: postsError } = await db
-          .from("posts")
-          .select(`
-            id,
-            content,
-            created_at,
-            user_id,
-            profiles!posts_user_id_fkey (
-              username,
-              display_name,
-              avatar_url
-            )
-          `)
-          .order("created_at", { ascending: false })
-          .limit(50);
-
-        if (postsError) {
-          console.error("GIBNET FEED ERROR:", postsError);
-          $("posts").innerHTML = `
-            <div class="card empty">
-              <strong>GibNet Feed Error</strong>
-              <p>${escapeHTML(postsError.message)}</p>
-              <p>Error code: ${escapeHTML(postsError.code || "Unknown")}</p>
-              <p>${escapeHTML(postsError.details || "")}</p>
-              <p>${escapeHTML(postsError.hint || "")}</p>
-            </div>
-          `;
-          return;
-        }
-
-        if (!posts || posts.length === 0) {
-          $("posts").innerHTML = `
-            <div class="card empty">
-              <h3>No posts yet!</h3>
-              <p>Be the first person to post on GibNet.</p>
-            </div>
-          `;
-          return;
-        }
-
-        const postIds = posts.map((post) => post.id);
-
-        const { data: likes, error: likesError } = await db
-          .from("likes")
-          .select("post_id, user_id")
-          .in("post_id", postIds);
-
-        if (likesError) {
-          console.error("GIBNET LIKES ERROR:", likesError);
-          $("posts").innerHTML = `
-            <div class="card empty">
-              <strong>Could not load likes</strong>
-              <p>${escapeHTML(likesError.message)}</p>
-              <p>Error code: ${escapeHTML(likesError.code || "Unknown")}</p>
-            </div>
-          `;
-          return;
-        }
-
-        const likeCounts = {};
-        const likedPosts = new Set();
-
-        for (const like of likes || []) {
-          likeCounts[like.post_id] = (likeCounts[like.post_id] || 0) + 1;
-          if (currentUser && like.user_id === currentUser.id) {
-            likedPosts.add(like.post_id);
-          }
-        }
-
-        $("posts").innerHTML = posts.map((post) => {
-          const profile = Array.isArray(post.profiles) ? post.profiles[0] : post.profiles;
-          const username = profile?.username || "unknown";
-          const displayName = profile?.display_name || username;
-          const initial = escapeHTML(displayName.charAt(0).toUpperCase());
-          const date = new Date(post.created_at).toLocaleString();
-          const count = likeCounts[post.id] || 0;
-          const isLiked = likedPosts.has(post.id);
-
-          return `
-            <article class="post-card">
-              <div class="post-header">
-                ${profile?.avatar_url
-                  ? `<img class="avatar" src="${escapeHTML(profile.avatar_url)}" alt="${escapeHTML(displayName)}" style="object-fit:cover;">`
-                  : `<div class="avatar">${initial}</div>`}
-                <div>
-                  <strong>${escapeHTML(displayName)}</strong>
-                  <br>
-                  <small>@${escapeHTML(username)} · ${escapeHTML(date)}</small>
-                </div>
-              </div>
-              <div class="post-content">
-                ${escapeHTML(post.content).replace(/\n/g, "<br>")}
-              </div>
-              <div class="post-actions">
-                <button
-                  type="button"
-                  class="like-button ${isLiked ? "liked" : ""}"
-                  data-post-id="${escapeHTML(post.id)}"
-                  aria-pressed="${isLiked}"
-                  aria-label="${isLiked ? "Unlike" : "Like"} this post"
-                  style="${isLiked ? "color:#f28c28;font-weight:bold;" : ""}"
-                >
-                  ♥ <span>${isLiked ? "Liked" : "Like"}</span>
-                  · <span class="like-count">${count}</span>
-                </button>
-              </div>
-            </article>
-          `;
-        }).join("");
-
-      } catch (error) {
-        console.error("Unexpected feed error:", error);
-        $("posts").innerHTML = `
-          <div class="card empty">
-            Something went wrong while loading GibNet.
-            <p>${escapeHTML(error.message)}</p>
+    return `
+      <div class="comment">
+        <div style="display:flex;gap:8px;align-items:center;">
+          ${avatarHTML(profile)}
+          <div>
+            <strong class="inline-link" data-profile-id="${escapeHTML(comment.user_id)}">${escapeHTML(name)}</strong>
+            <small class="muted"> · ${escapeHTML(new Date(comment.created_at).toLocaleString())}</small>
           </div>
-        `;
-      } finally {
-        feedLoading = false;
-      }
+        </div>
+        <div style="margin:8px 0;white-space:pre-wrap;">${escapeHTML(comment.content)}</div>
+        <button class="comment-button reply-toggle" data-comment-id="${escapeHTML(comment.id)}">↪ Reply</button>
+        <div class="reply-form hidden" id="reply-form-${escapeHTML(comment.id)}">
+          <input type="text" maxlength="2000" placeholder="Write a reply..." aria-label="Write a reply">
+          <button class="small-button submit-reply" data-comment-id="${escapeHTML(comment.id)}">Send</button>
+        </div>
+        ${replies.length ? `<div class="comment-replies">${replies.map(reply => renderComment(reply, repliesByParent)).join("")}</div>` : ""}
+      </div>
+    `;
+  }
+
+  async function loadComments(postId, container) {
+    container.innerHTML = '<p class="muted">Loading comments...</p>';
+
+    const { data, error } = await db.from("comments")
+      .select(`
+        id, post_id, user_id, parent_comment_id, content, created_at,
+        profiles!comments_user_id_fkey (username, display_name, avatar_url)
+      `)
+      .eq("post_id", postId)
+      .order("created_at", { ascending:true });
+
+    if (error) {
+      console.error("Comments error:", error);
+      container.innerHTML = `<p class="muted">Could not load comments: ${escapeHTML(error.message)}</p>`;
+      return;
     }
 
-    // LIKE AND UNLIKE POSTS
-    async function likePost(postId, button) {
-      if (!currentUser) {
-        openAuthModal();
-        showMessage("authMessage", "Log in to like posts.");
-        return;
+    const comments = data || [];
+    const repliesByParent = {};
+    comments.forEach(comment => {
+      if (comment.parent_comment_id) {
+        (repliesByParent[comment.parent_comment_id] ||= []).push(comment);
       }
+    });
 
-      if (button.disabled) return;
+    const roots = comments.filter(comment => !comment.parent_comment_id);
+    container.innerHTML = `
+      <div class="comments-list">
+        ${roots.length ? roots.map(comment => renderComment(comment, repliesByParent)).join("") : '<p class="muted">No comments yet. Start the conversation!</p>'}
+      </div>
+      <form class="comment-form" data-post-id="${escapeHTML(postId)}">
+        <input type="text" maxlength="2000" placeholder="${currentUser ? "Write a comment..." : "Log in to comment"}" ${currentUser ? "" : "disabled"}>
+        <button class="small-button" type="submit" ${currentUser ? "" : "disabled"}>Comment</button>
+      </form>
+    `;
+  }
 
-      button.disabled = true;
-      const originalHTML = button.innerHTML;
-      button.innerHTML = "Updating...";
-
-      try {
-        const { data: existingLike, error: lookupError } = await db
-          .from("likes")
-          .select("user_id")
-          .eq("user_id", currentUser.id)
-          .eq("post_id", postId)
-          .maybeSingle();
-
-        if (lookupError) throw lookupError;
-
-        let result;
-
-        if (existingLike) {
-          result = await db
-            .from("likes")
-            .delete()
-            .eq("user_id", currentUser.id)
-            .eq("post_id", postId);
-        } else {
-          result = await db
-            .from("likes")
-            .insert({
-              user_id: currentUser.id,
-              post_id: postId
-            });
-        }
-
-        if (result.error) throw result.error;
-        await loadFeed();
-
-      } catch (error) {
-        console.error("GIBNET LIKE ERROR:", error);
-        button.innerHTML = originalHTML;
-        alert("Could not update your like: " + (error.message || "Unknown error"));
-        button.disabled = false;
-      }
-    }
-
-    // EVENT LISTENERS
-    $("loginNav").addEventListener("click", (event) => {
-      event.preventDefault();
+  async function submitComment(postId, content, parentCommentId = null) {
+    if (!currentUser) {
       openAuthModal();
+      showMessage("authMessage", "Log in to comment.");
+      return false;
+    }
+
+    const { error } = await db.from("comments").insert({
+      post_id:postId,
+      user_id:currentUser.id,
+      parent_comment_id:parentCommentId,
+      content
     });
+    if (error) {
+      alert("Could not add your comment: " + error.message);
+      return false;
+    }
+    return true;
+  }
 
-    $("welcomeLoginButton").addEventListener("click", openAuthModal);
-    $("sidebarLoginButton").addEventListener("click", openAuthModal);
+  // LIKES
+  async function likePost(postId, button) {
+    if (!currentUser) {
+      openAuthModal();
+      showMessage("authMessage", "Log in to like posts.");
+      return;
+    }
+    if (button.disabled) return;
 
-    $("sidebarPostButton").addEventListener("click", () => {
-      $("composer").scrollIntoView({ behavior: "smooth" });
-      $("postInput").focus();
-      if (!currentUser) openAuthModal();
-    });
+    button.disabled = true;
+    try {
+      const { data: existing, error: lookupError } = await db.from("likes")
+        .select("user_id").eq("user_id", currentUser.id)
+        .eq("post_id", postId).maybeSingle();
+      if (lookupError) throw lookupError;
 
-    $("closeModal").addEventListener("click", closeAuthModal);
-    $("closeProfileModal").addEventListener("click", closeProfileModal);
-    $("profileForm").addEventListener("submit", saveProfile);
+      const result = existing
+        ? await db.from("likes").delete().eq("user_id", currentUser.id).eq("post_id", postId)
+        : await db.from("likes").insert({ user_id:currentUser.id, post_id:postId });
 
-    $("profileModal").addEventListener("click", (event) => {
-      if (event.target === $("profileModal")) closeProfileModal();
-    });
+      if (result.error) throw result.error;
+      await loadFeed();
+    } catch (error) {
+      alert("Could not update your like: " + error.message);
+      button.disabled = false;
+    }
+  }
 
-    $("showLogin").addEventListener("click", showLoginForm);
-    $("showSignup").addEventListener("click", showSignupForm);
-    $("loginForm").addEventListener("submit", logIn);
-    $("signupForm").addEventListener("submit", signUp);
-    $("logoutButton").addEventListener("click", logOut);
-    $("publishButton").addEventListener("click", createPost);
-    $("refreshButton").addEventListener("click", loadFeed);
+  // FEED
+  async function loadFeed() {
+    if (feedLoading) return;
+    feedLoading = true;
+    $("posts").innerHTML = '<div class="card empty">Loading posts...</div>';
 
-    $("homeLink").addEventListener("click", (event) => {
-      event.preventDefault();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
+    try {
+      await loadFollowingIds();
 
-    $("profileLink").addEventListener("click", (event) => {
-      event.preventDefault();
-      openProfileModal();
-    });
+      let query = db.from("posts").select(`
+        id, content, created_at, user_id, media_url, media_type,
+        profiles!posts_user_id_fkey (username, display_name, avatar_url)
+      `).order("created_at", { ascending:false }).limit(50);
 
-    $("postInput").addEventListener("input", () => {
-      $("characterCount").textContent = $("postInput").value.length + " / 2000";
-    });
+      if (activeFeed === "following") {
+        if (!currentUser) {
+          $("posts").innerHTML = '<div class="card empty">Log in to see posts from people you follow.</div>';
+          return;
+        }
+        const ids = Array.from(followingIds);
+        if (!ids.length) {
+          $("posts").innerHTML = '<div class="card empty">You are not following anyone yet. Visit a profile and press Follow to build your feed.</div>';
+          return;
+        }
+        query = query.in("user_id", ids);
+      }
 
-    $("profileAvatar").addEventListener("change", () => {
-      const file = $("profileAvatar").files?.[0];
+      const { data: posts, error } = await query;
+      if (error) throw error;
 
-      if (!file) {
-        updateAvatarPreview(currentProfile?.avatar_url || "");
+      if (!posts?.length) {
+        $("posts").innerHTML = '<div class="card empty"><h3>No posts yet!</h3><p>Be the first person to post on GibNet.</p></div>';
         return;
       }
 
-      if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
-        showMessage("profileMessage", "Please choose a JPG, PNG, WEBP, or GIF image.", true);
-        $("profileAvatar").value = "";
-        return;
-      }
+      const postIds = posts.map(post => post.id);
+      const { data: likes, error: likesError } = await db.from("likes")
+        .select("post_id, user_id").in("post_id", postIds);
+      if (likesError) throw likesError;
 
-      if (file.size > 5 * 1024 * 1024) {
-        showMessage("profileMessage", "That image is larger than 5 MB. Please choose a smaller file.", true);
-        $("profileAvatar").value = "";
-        return;
-      }
+      const counts = {};
+      const liked = new Set();
+      (likes || []).forEach(like => {
+        counts[like.post_id] = (counts[like.post_id] || 0) + 1;
+        if (currentUser && like.user_id === currentUser.id) liked.add(like.post_id);
+      });
 
-      const previewUrl = URL.createObjectURL(file);
-      updateAvatarPreview(previewUrl);
-    });
+      $("posts").innerHTML = posts.map(post => {
+        const profile = Array.isArray(post.profiles) ? post.profiles[0] : post.profiles;
+        const name = profile?.display_name || profile?.username || "Unknown";
+        const username = profile?.username || "unknown";
+        const isLiked = liked.has(post.id);
+        const count = counts[post.id] || 0;
+        const isOwnPost = currentUser?.id === post.user_id;
+        const isFollowing = followingIds.has(post.user_id);
 
-    $("posts").addEventListener("click", (event) => {
-      const button = event.target.closest(".like-button");
-      if (!button) return;
-      likePost(button.dataset.postId, button);
-    });
+        return `
+          <article class="post-card" data-post-id="${escapeHTML(post.id)}">
+            <div class="post-header">
+              <span class="post-author" data-profile-id="${escapeHTML(post.user_id)}">
+                ${avatarHTML(profile)}
+              </span>
+              <div>
+                <strong class="post-author" data-profile-id="${escapeHTML(post.user_id)}">${escapeHTML(name)}</strong>
+                <br>
+                <small class="muted">@${escapeHTML(username)} · ${escapeHTML(new Date(post.created_at).toLocaleString())}</small>
+              </div>
+              ${!isOwnPost ? `<button class="small-button follow-button ${isFollowing ? "active" : ""}" data-user-id="${escapeHTML(post.user_id)}">${isFollowing ? "Following" : "Follow"}</button>` : ""}
+            </div>
+            <div class="post-content">${escapeHTML(post.content || "").replace(/\n/g, "<br>")}</div>
+            ${renderMedia(post)}
+            <div class="post-actions">
+              <button type="button" class="like-button ${isLiked ? "liked" : ""}" data-post-id="${escapeHTML(post.id)}" aria-pressed="${isLiked}">
+                ♥ ${isLiked ? "Liked" : "Like"} · <span class="like-count">${count}</span>
+              </button>
+              <button type="button" class="toggle-comments" data-post-id="${escapeHTML(post.id)}">💬 Comments</button>
+            </div>
+            <div class="comment-area hidden" id="comments-${escapeHTML(post.id)}"></div>
+          </article>
+        `;
+      }).join("");
 
-    $("authModal").addEventListener("click", (event) => {
-      if (event.target === $("authModal")) closeAuthModal();
-    });
+    } catch (error) {
+      console.error("GibNet feed error:", error);
+      $("posts").innerHTML = `
+        <div class="card empty">
+          <strong>Could not load GibNet.</strong>
+          <p>${escapeHTML(error.message)}</p>
+          <p>Error code: ${escapeHTML(error.code || "Unknown")}</p>
+        </div>`;
+    } finally {
+      feedLoading = false;
+    }
+  }
 
-    // AUTHENTICATION STATE CHANGES
-    db.auth.onAuthStateChange((event, session) => {
-      currentUser = session?.user || null;
+  function setFeed(type) {
+    activeFeed = type;
+    $("allFeedButton").classList.toggle("active", type === "all");
+    $("followingFeedButton").classList.toggle("active", type === "following");
+    $("feedHeading").textContent = type === "following" ? "Posts from People You Follow" : "Latest Posts";
+    $("pageHeading").textContent = type === "following" ? "Following" : "Explore";
+    loadFeed();
+  }
 
-      if (!currentUser) {
-        currentProfile = null;
-        updateAccountUI();
-        loadFeed();
-        return;
-      }
+  // EVENT LISTENERS
+  $("loginNav").addEventListener("click", e => { e.preventDefault(); openAuthModal(); });
+  $("welcomeLoginButton").addEventListener("click", openAuthModal);
+  $("sidebarLoginButton").addEventListener("click", openAuthModal);
+  $("closeModal").addEventListener("click", closeAuthModal);
+  $("showLogin").addEventListener("click", showLoginForm);
+  $("showSignup").addEventListener("click", showSignupForm);
+  $("loginForm").addEventListener("submit", logIn);
+  $("signupForm").addEventListener("submit", signUp);
+  $("logoutButton").addEventListener("click", logOut);
+  $("profileLink").addEventListener("click", e => { e.preventDefault(); openProfileModal(); });
+  $("closeProfileModal").addEventListener("click", closeProfileModal);
+  $("profileForm").addEventListener("submit", saveProfile);
+  $("closeViewProfile").addEventListener("click", closeViewProfile);
+  $("publishButton").addEventListener("click", createPost);
+  $("refreshButton").addEventListener("click", loadFeed);
+  $("allFeedButton").addEventListener("click", () => setFeed("all"));
+  $("followingFeedButton").addEventListener("click", () => setFeed("following"));
+  $("exploreLink").addEventListener("click", e => { e.preventDefault(); setFeed("all"); });
+  $("followingLink").addEventListener("click", e => { e.preventDefault(); setFeed("following"); });
 
+  $("homeLink").addEventListener("click", e => {
+    e.preventDefault();
+    setFeed("all");
+    window.scrollTo({ top:0, behavior:"smooth" });
+    $("pageHeading").textContent = "Home";
+  });
+
+  $("sidebarPostButton").addEventListener("click", () => {
+    $("composer").scrollIntoView({ behavior:"smooth" });
+    $("postInput").focus();
+    if (!currentUser) openAuthModal();
+  });
+
+  $("postInput").addEventListener("input", () => {
+    $("characterCount").textContent = $("postInput").value.length + " / 2000";
+  });
+
+  $("removeMediaButton").addEventListener("click", clearPostMedia);
+
+  $("posts").addEventListener("click", async event => {
+    const likeButton = event.target.closest(".like-button");
+    if (likeButton) {
+      likePost(likeButton.dataset.postId, likeButton);
+      return;
+    }
+
+    const profileLink = event.target.closest("[data-profile-id]");
+    if (profileLink) {
+      viewProfile(profileLink.dataset.profileId);
+      return;
+    }
+
+    const followButton = event.target.closest(".follow-button");
+    if (followButton) {
+      toggleFollow(followButton.dataset.userId, followButton);
+      return;
+    }
+
+    const commentsButton = event.target.closest(".toggle-comments");
+    if (commentsButton) {
+      const area = $("comments-" + commentsButton.dataset.postId);
+      const opening = area.classList.contains("hidden");
+      area.classList.toggle("hidden");
+      if (opening) loadComments(commentsButton.dataset.postId, area);
+      return;
+    }
+
+    const replyButton = event.target.closest(".reply-toggle");
+    if (replyButton) {
+      const form = $("reply-form-" + replyButton.dataset.commentId);
+      form.classList.toggle("hidden");
+      form.querySelector("input").focus();
+      return;
+    }
+
+    const submitReplyButton = event.target.closest(".submit-reply");
+    if (submitReplyButton) {
+      const commentId = submitReplyButton.dataset.commentId;
+      const form = $("reply-form-" + commentId);
+      const input = form.querySelector("input");
+      const content = input.value.trim();
+      if (!content) return;
+      const post = submitReplyButton.closest(".post-card");
+      const ok = await submitComment(post.dataset.postId, content, commentId);
+      if (ok) loadComments(post.dataset.postId, $("comments-" + post.dataset.postId));
+    }
+  });
+
+  $("posts").addEventListener("submit", async event => {
+    if (!event.target.matches(".comment-form")) return;
+    event.preventDefault();
+    const form = event.target;
+    const input = form.querySelector("input");
+    const content = input.value.trim();
+    if (!content) return;
+
+    const ok = await submitComment(form.dataset.postId, content);
+    if (ok) loadComments(form.dataset.postId, $("comments-" + form.dataset.postId));
+  });
+
+  $("authModal").addEventListener("click", e => {
+    if (e.target === $("authModal")) closeAuthModal();
+  });
+  $("profileModal").addEventListener("click", e => {
+    if (e.target === $("profileModal")) closeProfileModal();
+  });
+  $("viewProfileModal").addEventListener("click", e => {
+    if (e.target === $("viewProfileModal")) closeViewProfile();
+  });
+
+  // AUTH STATE CHANGES
+  db.auth.onAuthStateChange((event, session) => {
+    currentUser = session?.user || null;
+
+    if (!currentUser) {
+      currentProfile = null;
+      followingIds = new Set();
       updateAccountUI();
+      loadFeed();
+      return;
+    }
 
+    updateAccountUI();
+
+    if (event === "SIGNED_IN" || event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") {
       setTimeout(async () => {
-        if (currentUser?.id === session.user.id) {
+        if (currentUser?.id === session?.user?.id) {
           await loadProfile();
           updateAccountUI();
+          await loadFeed();
         }
       }, 0);
-
-      if (event === "SIGNED_IN") loadFeed();
-    });
-
-    // START GIBNET
-    async function startGibNet() {
-      await loadAccount();
-      await loadFeed();
     }
+  });
 
-    startGibNet();
-  </script>
+  // START GIBNET
+  async function startGibNet() {
+    await loadAccount();
+    updateAccountUI();
+    await loadFeed();
+  }
+
+  startGibNet();
+</script>
 </body>
 </html>

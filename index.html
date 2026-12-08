@@ -198,7 +198,6 @@
     </div>
   </div>
 
-  <!-- GIBNET JAVASCRIPT -->
   <script>
     // ==========================================
     // SUPABASE CONNECTION
@@ -223,6 +222,7 @@
 
     let currentUser = null;
     let currentProfile = null;
+    let feedLoading = false;
 
     function escapeHTML(value) {
       return String(value ?? "").replace(/[&<>"']/g, (character) => {
@@ -299,10 +299,12 @@
     async function loadProfile() {
       if (!currentUser) return;
 
+      const userId = currentUser.id;
+
       const { data, error } = await db
         .from("profiles")
         .select("id, username, display_name, bio, avatar_url")
-        .eq("id", currentUser.id)
+        .eq("id", userId)
         .maybeSingle();
 
       if (error) {
@@ -311,7 +313,9 @@
         return;
       }
 
-      currentProfile = data;
+      if (currentUser?.id === userId) {
+        currentProfile = data;
+      }
     }
 
     function updateAccountUI() {
@@ -517,153 +521,234 @@
     }
 
     // ==========================================
-    // LOAD FEED
+    // LOAD FEED AND LIKE COUNTS
     // ==========================================
 
     async function loadFeed() {
+      if (feedLoading) return;
+
+      feedLoading = true;
+
       $("posts").innerHTML =
         '<div class="card empty">Loading posts...</div>';
 
-      const { data, error } = await db
-        .from("posts")
-        .select(`
-          id,
-          content,
-          created_at,
-          user_id,
-          profiles!posts_user_id_fkey (
-            username,
-            display_name
-          )
-        `)
-        .order("created_at", { ascending: false })
-        .limit(50);
+      try {
+        const { data: posts, error: postsError } = await db
+          .from("posts")
+          .select(`
+            id,
+            content,
+            created_at,
+            user_id,
+            profiles!posts_user_id_fkey (
+              username,
+              display_name
+            )
+          `)
+          .order("created_at", { ascending: false })
+          .limit(50);
 
-      if (error) {
-        console.error("GIBNET FEED ERROR:", error);
+        if (postsError) {
+          console.error("GIBNET FEED ERROR:", postsError);
 
-        $("posts").innerHTML = `
-          <div class="card empty">
-            <strong>GibNet Feed Error</strong>
-            <p>${escapeHTML(error.message)}</p>
-            <p>Error code: ${escapeHTML(error.code || "Unknown")}</p>
-            <p>${escapeHTML(error.details || "")}</p>
-            <p>${escapeHTML(error.hint || "")}</p>
-          </div>
-        `;
+          $("posts").innerHTML = `
+            <div class="card empty">
+              <strong>GibNet Feed Error</strong>
+              <p>${escapeHTML(postsError.message)}</p>
+              <p>Error code: ${escapeHTML(postsError.code || "Unknown")}</p>
+              <p>${escapeHTML(postsError.details || "")}</p>
+              <p>${escapeHTML(postsError.hint || "")}</p>
+            </div>
+          `;
 
-        return;
-      }
+          return;
+        }
 
-      if (!data || data.length === 0) {
-        $("posts").innerHTML = `
-          <div class="card empty">
-            <h3>No posts yet!</h3>
-            <p>Be the first person to post on GibNet.</p>
-          </div>
-        `;
+        if (!posts || posts.length === 0) {
+          $("posts").innerHTML = `
+            <div class="card empty">
+              <h3>No posts yet!</h3>
+              <p>Be the first person to post on GibNet.</p>
+            </div>
+          `;
 
-        return;
-      }
+          return;
+        }
 
-      $("posts").innerHTML = data.map((post) => {
-        const profile = Array.isArray(post.profiles)
-          ? post.profiles[0]
-          : post.profiles;
+        // Get the IDs of all posts currently displayed.
+        const postIds = posts.map((post) => post.id);
 
-        const username = profile?.username || "unknown";
-        const displayName = profile?.display_name || username;
-        const initial = escapeHTML(
-          displayName.charAt(0).toUpperCase()
-        );
+        // Retrieve likes belonging to these posts.
+        const { data: likes, error: likesError } = await db
+          .from("likes")
+          .select("post_id, user_id")
+          .in("post_id", postIds);
 
-        const date = new Date(post.created_at).toLocaleString();
+        if (likesError) {
+          console.error("GIBNET LIKES ERROR:", likesError);
 
-        return `
-          <article class="post-card">
-            <div class="post-header">
-              <div class="avatar">${initial}</div>
+          $("posts").innerHTML = `
+            <div class="card empty">
+              <strong>Could not load likes</strong>
+              <p>${escapeHTML(likesError.message)}</p>
+              <p>Error code: ${escapeHTML(likesError.code || "Unknown")}</p>
+            </div>
+          `;
 
-              <div>
-                <strong>${escapeHTML(displayName)}</strong>
-                <br>
-                <small>@${escapeHTML(username)} · ${escapeHTML(date)}</small>
+          return;
+        }
+
+        // Count likes and check whether the current user liked each post.
+        const likeCounts = {};
+        const likedPosts = new Set();
+
+        for (const like of likes || []) {
+          likeCounts[like.post_id] =
+            (likeCounts[like.post_id] || 0) + 1;
+
+          if (currentUser && like.user_id === currentUser.id) {
+            likedPosts.add(like.post_id);
+          }
+        }
+
+        // Render the feed.
+        $("posts").innerHTML = posts.map((post) => {
+          const profile = Array.isArray(post.profiles)
+            ? post.profiles[0]
+            : post.profiles;
+
+          const username = profile?.username || "unknown";
+          const displayName = profile?.display_name || username;
+
+          const initial = escapeHTML(
+            displayName.charAt(0).toUpperCase()
+          );
+
+          const date = new Date(post.created_at).toLocaleString();
+          const count = likeCounts[post.id] || 0;
+          const isLiked = likedPosts.has(post.id);
+
+          return `
+            <article class="post-card">
+
+              <div class="post-header">
+                <div class="avatar">${initial}</div>
+
+                <div>
+                  <strong>${escapeHTML(displayName)}</strong>
+                  <br>
+                  <small>
+                    @${escapeHTML(username)} · ${escapeHTML(date)}
+                  </small>
+                </div>
               </div>
-            </div>
 
-            <div class="post-content">
-              ${escapeHTML(post.content).replace(/\n/g, "<br>")}
-            </div>
+              <div class="post-content">
+                ${escapeHTML(post.content).replace(/\n/g, "<br>")}
+              </div>
 
-            <div class="post-actions">
-              <button
-                type="button"
-                class="like-button"
-                data-post-id="${escapeHTML(post.id)}"
-              >
-                ♥ Like
-              </button>
-            </div>
-          </article>
+              <div class="post-actions">
+                <button
+                  type="button"
+                  class="like-button ${isLiked ? "liked" : ""}"
+                  data-post-id="${escapeHTML(post.id)}"
+                  aria-pressed="${isLiked}"
+                  aria-label="${isLiked ? "Unlike" : "Like"} this post"
+                  style="${isLiked ? "color:#f28c28;font-weight:bold;" : ""}"
+                >
+                  ♥ <span>${isLiked ? "Liked" : "Like"}</span>
+                  · <span class="like-count">${count}</span>
+                </button>
+              </div>
+
+            </article>
+          `;
+        }).join("");
+
+      } catch (error) {
+        console.error("Unexpected feed error:", error);
+
+        $("posts").innerHTML = `
+          <div class="card empty">
+            Something went wrong while loading GibNet.
+            <p>${escapeHTML(error.message)}</p>
+          </div>
         `;
-      }).join("");
+      } finally {
+        feedLoading = false;
+      }
     }
 
     // ==========================================
     // LIKE AND UNLIKE POSTS
     // ==========================================
 
-    async function likePost(postId) {
+    async function likePost(postId, button) {
       if (!currentUser) {
         openAuthModal();
         showMessage("authMessage", "Log in to like posts.");
         return;
       }
 
-      const button = document.querySelector(
-        `.like-button[data-post-id="${CSS.escape(String(postId))}"]`
-      );
+      if (button.disabled) return;
 
-      if (button) button.disabled = true;
+      button.disabled = true;
 
-      const { data: existingLike, error: lookupError } = await db
-        .from("likes")
-        .select("user_id")
-        .eq("user_id", currentUser.id)
-        .eq("post_id", postId)
-        .maybeSingle();
+      const originalHTML = button.innerHTML;
 
-      if (lookupError) {
-        console.error("Like lookup error:", lookupError);
-        alert("Could not check like status: " + lookupError.message);
+      button.innerHTML = "Updating...";
 
-        if (button) button.disabled = false;
-        return;
-      }
-
-      let result;
-
-      if (existingLike) {
-        result = await db
+      try {
+        // Check whether this user already liked this post.
+        const { data: existingLike, error: lookupError } = await db
           .from("likes")
-          .delete()
+          .select("user_id")
           .eq("user_id", currentUser.id)
-          .eq("post_id", postId);
-      } else {
-        result = await db
-          .from("likes")
-          .insert({
-            user_id: currentUser.id,
-            post_id: postId
-          });
-      }
+          .eq("post_id", postId)
+          .maybeSingle();
 
-      if (result.error) {
-        console.error("Like error:", result.error);
-        alert("Could not update like: " + result.error.message);
-      }
+        if (lookupError) {
+          throw lookupError;
+        }
 
-      if (button) button.disabled = false;
+        let result;
+
+        if (existingLike) {
+          // Remove the existing like.
+          result = await db
+            .from("likes")
+            .delete()
+            .eq("user_id", currentUser.id)
+            .eq("post_id", postId);
+        } else {
+          // Add a new like.
+          result = await db
+            .from("likes")
+            .insert({
+              user_id: currentUser.id,
+              post_id: postId
+            });
+        }
+
+        if (result.error) {
+          throw result.error;
+        }
+
+        // Reload counts and liked status from Supabase.
+        await loadFeed();
+
+      } catch (error) {
+        console.error("GIBNET LIKE ERROR:", error);
+
+        button.innerHTML = originalHTML;
+
+        alert(
+          "Could not update your like: " +
+          (error.message || "Unknown error")
+        );
+
+        button.disabled = false;
+      }
     }
 
     // ==========================================
@@ -723,11 +808,15 @@
         $("postInput").value.length + " / 2000";
     });
 
+    // Handle clicks on like buttons inside the feed.
     $("posts").addEventListener("click", (event) => {
       const button = event.target.closest(".like-button");
+
       if (!button) return;
 
-      likePost(button.dataset.postId);
+      const postId = button.dataset.postId;
+
+      likePost(postId, button);
     });
 
     $("authModal").addEventListener("click", (event) => {
@@ -752,7 +841,6 @@
 
       updateAccountUI();
 
-      // Load profile after the authentication callback completes.
       setTimeout(async () => {
         if (currentUser?.id === session.user.id) {
           await loadProfile();

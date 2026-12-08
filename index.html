@@ -22,8 +22,7 @@
 
     <nav class="nav">
       <a href="#" class="active" id="homeLink" data-tip="Home"><span class="ico">🏠</span><span class="label">Home</span></a>
-      <a href="#feed" id="exploreLink" data-tip="Explore"><span class="ico">🌎</span><span class="label">Explore</span></a>
-      <a href="#feed" id="followingLink" data-tip="Following"><span class="ico">👥</span><span class="label">Following</span></a>
+      <a href="#" id="shortsLink" data-tip="Flicks"><span class="ico">🎬</span><span class="label">Flicks</span></a>
       <a href="#" id="profileLink" data-tip="My Profile"><span class="ico">👤</span><span class="label">Profile</span></a>
       <a href="#" id="loginNav" data-tip="Log in"><span class="ico">🔐</span><span class="label">Log in</span></a>
       <button id="logoutButton" data-tip="Log out" style="display:none;"><span class="ico">🚪</span><span class="label">Log out</span></button>
@@ -94,6 +93,29 @@
       <button class="btn" id="sidebarLoginButton" style="width:100%;">Log in / Sign up</button>
     </section>
   </aside>
+</div>
+
+<!-- SHORTS MODE -->
+<div class="shorts" id="shortsView" role="dialog" aria-modal="true" aria-label="Flicks">
+  <div class="shorts-frame">
+    <div class="shorts-top">
+      <button class="shorts-icon" id="shortsClose" type="button" aria-label="Close Flicks">✕</button>
+      <span class="shorts-title">Flicks</span>
+      <button class="shorts-icon" id="shortsSound" type="button" aria-label="Turn sound on">🔇</button>
+    </div>
+    <div class="shorts-scroll" id="shortsScroll"></div>
+    <div class="shorts-sheet" id="shortsSheet">
+      <div class="shorts-sheet-head">
+        <strong>Comments</strong>
+        <button class="modal-close" id="shortsSheetClose" type="button" aria-label="Close comments">×</button>
+      </div>
+      <div class="shorts-sheet-body" id="shortsSheetBody"></div>
+    </div>
+  </div>
+  <div class="shorts-arrows">
+    <button class="shorts-icon" id="shortsUp" type="button" aria-label="Previous">▲</button>
+    <button class="shorts-icon" id="shortsDown" type="button" aria-label="Next">▼</button>
+  </div>
 </div>
 
 <!-- LOGIN / SIGNUP -->
@@ -969,8 +991,6 @@
   $("refreshButton").addEventListener("click", loadFeed);
   $("allFeedButton").addEventListener("click", () => setFeed("all"));
   $("followingFeedButton").addEventListener("click", () => setFeed("following"));
-  $("exploreLink").addEventListener("click", e => { e.preventDefault(); setFeed("all"); });
-  $("followingLink").addEventListener("click", e => { e.preventDefault(); setFeed("following"); });
 
   $("homeLink").addEventListener("click", e => {
     e.preventDefault();
@@ -1060,6 +1080,298 @@
   });
   $("viewProfileModal").addEventListener("click", e => {
     if (e.target === $("viewProfileModal")) closeViewProfile();
+  });
+
+  // FLICKS MODE (photo + video posts in a full-screen vertical feed)
+  let shortsMuted = true;
+  let shortsObserver = null;
+  let sheetPostId = null;
+  let tapTimer = null;
+
+  function pulse(el) {
+    el.classList.remove("go");
+    void el.offsetWidth;
+    el.classList.add("go");
+  }
+
+  async function openShorts() {
+    $("shortsView").classList.add("open");
+    document.body.style.overflow = "hidden";
+    await loadShorts();
+  }
+
+  function closeShorts() {
+    closeShortsSheet();
+    $("shortsView").classList.remove("open");
+    document.body.style.overflow = "";
+    if (shortsObserver) shortsObserver.disconnect();
+    $("shortsScroll").querySelectorAll("video").forEach(v => v.pause());
+    $("shortsScroll").innerHTML = "";
+  }
+
+  function setupShortsObserver() {
+    if (shortsObserver) shortsObserver.disconnect();
+    shortsObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        const video = entry.target.querySelector("video");
+        if (!video) return;
+        if (entry.isIntersecting) {
+          video.muted = shortsMuted;
+          video.play().catch(() => {});
+        } else {
+          video.pause();
+          video.currentTime = 0;
+        }
+      });
+    }, { root: $("shortsScroll"), threshold: 0.65 });
+    $("shortsScroll").querySelectorAll(".short").forEach(s => shortsObserver.observe(s));
+  }
+
+  async function loadShorts() {
+    const scroll = $("shortsScroll");
+    scroll.innerHTML = '<div class="short short-empty"><p>Loading Flicks...</p></div>';
+
+    try {
+      await loadFollowingIds();
+
+      const { data: posts, error } = await db.from("posts").select(`
+        id, content, created_at, user_id, media_url, media_type,
+        profiles!posts_user_id_fkey (username, display_name, avatar_url)
+      `).not("media_url", "is", null).order("created_at", { ascending:false }).limit(40);
+      if (error) throw error;
+
+      if (!posts?.length) {
+        scroll.innerHTML = '<div class="short short-empty"><div><h3>No Flicks yet</h3><p>Posts with a photo or video show up here.</p></div></div>';
+        return;
+      }
+
+      const { data: likes, error: likesError } = await db.from("likes")
+        .select("post_id, user_id").in("post_id", posts.map(p => p.id));
+      if (likesError) throw likesError;
+
+      const counts = {};
+      const liked = new Set();
+      (likes || []).forEach(like => {
+        counts[like.post_id] = (counts[like.post_id] || 0) + 1;
+        if (currentUser && like.user_id === currentUser.id) liked.add(like.post_id);
+      });
+
+      scroll.innerHTML = posts.map(post => {
+        const profile = Array.isArray(post.profiles) ? post.profiles[0] : post.profiles;
+        const name = profile?.display_name || profile?.username || "Unknown";
+        const isVideo = post.media_type === "video";
+        const url = escapeHTML(post.media_url);
+        const isOwn = currentUser?.id === post.user_id;
+        const isFollowing = followingIds.has(post.user_id);
+        const isLiked = liked.has(post.id);
+
+        const media = isVideo
+          ? `<video src="${url}" loop playsinline muted preload="metadata"></video>`
+          : `<img src="${url}" alt="Post attachment">`;
+
+        return `
+          <section class="short ${isVideo ? "" : "short-photo"}" data-post-id="${escapeHTML(post.id)}">
+            <div class="short-media">${media}</div>
+            <div class="short-shade"></div>
+            <span class="short-flash"></span>
+            <span class="short-burst">♥</span>
+
+            <div class="short-rail">
+              <button type="button" class="rail-btn short-like ${isLiked ? "liked" : ""}" data-post-id="${escapeHTML(post.id)}" aria-label="Like">
+                <span class="rail-ico heart">♥</span>
+                <span class="short-count">${counts[post.id] || 0}</span>
+              </button>
+              <button type="button" class="rail-btn short-comments" data-post-id="${escapeHTML(post.id)}" aria-label="Comments">
+                <span class="rail-ico">💬</span>
+                <span>Comments</span>
+              </button>
+            </div>
+
+            <div class="short-info">
+              <div class="short-author">
+                <span class="short-who" data-profile-id="${escapeHTML(post.user_id)}">
+                  ${avatarHTML(profile)}
+                  <strong>${escapeHTML(name)}</strong>
+                </span>
+                ${!isOwn ? `<button type="button" class="small-button follow-button ${isFollowing ? "active" : ""}" data-user-id="${escapeHTML(post.user_id)}">${isFollowing ? "Following" : "Follow"}</button>` : ""}
+              </div>
+              ${post.content ? `<p class="short-caption">${escapeHTML(post.content)}</p>` : ""}
+            </div>
+
+            <div class="short-progress"><i></i></div>
+          </section>
+        `;
+      }).join("");
+
+      setupShortsObserver();
+    } catch (error) {
+      console.error("Shorts error:", error);
+      scroll.innerHTML = `<div class="short short-empty"><div><h3>Could not load Flicks</h3><p>${escapeHTML(error.message)}</p></div></div>`;
+    }
+  }
+
+  async function shortLike(postId, button) {
+    if (!currentUser) {
+      openAuthModal();
+      showMessage("authMessage", "Log in to like posts.");
+      return;
+    }
+    if (button.disabled) return;
+
+    const wasLiked = button.classList.contains("liked");
+    const countEl = button.querySelector(".short-count");
+    const base = parseInt(countEl.textContent, 10) || 0;
+    const apply = (liked) => {
+      button.classList.toggle("liked", liked);
+      button.classList.toggle("just-liked", liked);
+      countEl.textContent = Math.max(0, base + (liked ? 1 : 0) - (wasLiked ? 1 : 0));
+    };
+
+    apply(!wasLiked);
+    button.disabled = true;
+    try {
+      const result = wasLiked
+        ? await db.from("likes").delete().eq("user_id", currentUser.id).eq("post_id", postId)
+        : await db.from("likes").insert({ user_id:currentUser.id, post_id:postId });
+      if (result.error) throw result.error;
+    } catch (error) {
+      apply(wasLiked);
+      alert("Could not update your like: " + error.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function toggleShortPlay(short) {
+    const video = short.querySelector("video");
+    if (!video) return;
+    const flash = short.querySelector(".short-flash");
+    if (video.paused) {
+      video.play().catch(() => {});
+      flash.textContent = "▶";
+    } else {
+      video.pause();
+      flash.textContent = "⏸";
+    }
+    pulse(flash);
+  }
+
+  function doubleTapLike(short) {
+    if (!currentUser) return;
+    pulse(short.querySelector(".short-burst"));
+    const button = short.querySelector(".short-like");
+    if (!button.classList.contains("liked")) shortLike(button.dataset.postId, button);
+  }
+
+  // comments sheet
+  async function openShortsSheet(postId) {
+    sheetPostId = postId;
+    $("shortsSheet").classList.add("open");
+    await loadComments(postId, $("shortsSheetBody"));
+  }
+
+  function closeShortsSheet() {
+    $("shortsSheet").classList.remove("open");
+    sheetPostId = null;
+  }
+
+  function shortsStep(direction) {
+    const scroll = $("shortsScroll");
+    scroll.scrollBy({ top: direction * scroll.clientHeight, behavior: "smooth" });
+  }
+
+  $("shortsLink").addEventListener("click", e => { e.preventDefault(); openShorts(); });
+  $("shortsClose").addEventListener("click", closeShorts);
+  $("shortsSheetClose").addEventListener("click", closeShortsSheet);
+  $("shortsUp").addEventListener("click", () => shortsStep(-1));
+  $("shortsDown").addEventListener("click", () => shortsStep(1));
+
+  $("shortsSound").addEventListener("click", () => {
+    shortsMuted = !shortsMuted;
+    $("shortsScroll").querySelectorAll("video").forEach(v => { v.muted = shortsMuted; });
+    $("shortsSound").textContent = shortsMuted ? "🔇" : "🔊";
+    $("shortsSound").setAttribute("aria-label", shortsMuted ? "Turn sound on" : "Turn sound off");
+  });
+
+  // video progress bar
+  $("shortsScroll").addEventListener("timeupdate", e => {
+    const video = e.target;
+    if (video.tagName !== "VIDEO" || !video.duration) return;
+    const bar = video.closest(".short")?.querySelector(".short-progress i");
+    if (bar) bar.style.width = (video.currentTime / video.duration * 100) + "%";
+  }, true);
+
+  $("shortsScroll").addEventListener("click", e => {
+    const like = e.target.closest(".short-like");
+    if (like) { shortLike(like.dataset.postId, like); return; }
+
+    const comments = e.target.closest(".short-comments");
+    if (comments) { openShortsSheet(comments.dataset.postId); return; }
+
+    const follow = e.target.closest(".follow-button");
+    if (follow) { toggleFollow(follow.dataset.userId, follow); return; }
+
+    const profile = e.target.closest("[data-profile-id]");
+    if (profile) { viewProfile(profile.dataset.profileId); return; }
+
+    const media = e.target.closest(".short-media");
+    if (media) {
+      const short = media.closest(".short");
+      if (tapTimer) {
+        clearTimeout(tapTimer);
+        tapTimer = null;
+        doubleTapLike(short);
+      } else {
+        tapTimer = setTimeout(() => { tapTimer = null; toggleShortPlay(short); }, 260);
+      }
+    }
+  });
+
+  // comments sheet interactions
+  $("shortsSheetBody").addEventListener("click", async e => {
+    const profile = e.target.closest("[data-profile-id]");
+    if (profile) { viewProfile(profile.dataset.profileId); return; }
+
+    const replyToggle = e.target.closest(".reply-toggle");
+    if (replyToggle) {
+      const form = $("reply-form-" + replyToggle.dataset.commentId);
+      form.classList.toggle("hidden");
+      form.querySelector("input").focus();
+      return;
+    }
+
+    const send = e.target.closest(".submit-reply");
+    if (send && sheetPostId) {
+      const form = $("reply-form-" + send.dataset.commentId);
+      const content = form.querySelector("input").value.trim();
+      if (!content) return;
+      const ok = await submitComment(sheetPostId, content, send.dataset.commentId);
+      if (ok) loadComments(sheetPostId, $("shortsSheetBody"));
+    }
+  });
+
+  $("shortsSheetBody").addEventListener("submit", async e => {
+    if (!e.target.matches(".comment-form")) return;
+    e.preventDefault();
+    const content = e.target.querySelector("input").value.trim();
+    if (!content || !sheetPostId) return;
+    const ok = await submitComment(sheetPostId, content);
+    if (ok) loadComments(sheetPostId, $("shortsSheetBody"));
+  });
+
+  document.addEventListener("keydown", e => {
+    if (!$("shortsView").classList.contains("open")) return;
+    if (e.target.closest("input, textarea")) return;
+    if (e.key === "Escape") {
+      if ($("shortsSheet").classList.contains("open")) closeShortsSheet();
+      else closeShorts();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      shortsStep(1);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      shortsStep(-1);
+    }
   });
 
   // AUTH STATE CHANGES

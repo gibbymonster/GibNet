@@ -9,20 +9,15 @@
   <title>GibNet - Your World. Your Network.</title>
   <meta name="description" content="GibNet is your place to connect, share, and discover.">
 
-  <!-- GibNet stylesheet -->
   <link rel="stylesheet" href="style.css">
-
-  <!-- Supabase JavaScript library -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 
 <body>
-
   <div class="app">
 
     <!-- LEFT SIDEBAR -->
     <aside class="sidebar">
-
       <div class="logo">Gib<span>Net</span></div>
 
       <nav class="nav">
@@ -43,38 +38,29 @@
       <div class="muted" style="margin-top:30px;font-size:12px;">
         GibNet © 2026
       </div>
-
     </aside>
-
 
     <!-- MAIN CONTENT -->
     <main class="main-content">
-
       <header class="topbar">
         <h1>Home</h1>
         <div id="accountStatus" class="muted">Not logged in</div>
       </header>
 
-
-      <!-- WELCOME MESSAGE -->
       <section class="card">
         <h2 style="margin-top:0;">
           Welcome to <span style="color:#f28c28;">GibNet</span>
         </h2>
-
         <p class="muted">
           Your world. Your network. Share what's happening.
         </p>
-
         <button class="btn" id="welcomeLoginButton">
           Join GibNet
         </button>
       </section>
 
-
       <!-- POST COMPOSER -->
       <section class="post-composer" id="composer">
-
         <h2 style="margin-top:0;">Create a post</h2>
 
         <textarea
@@ -85,23 +71,16 @@
 
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:12px;">
           <span class="muted" id="characterCount">0 / 2000</span>
-
-          <button class="btn" id="publishButton">
-            Publish Post
-          </button>
+          <button class="btn" id="publishButton">Publish Post</button>
         </div>
 
         <p id="postMessage" class="muted" aria-live="polite"></p>
-
       </section>
-
 
       <!-- FEED -->
       <section id="feed">
-
         <div class="topbar">
           <h2>Latest Posts</h2>
-
           <button class="btn btn-secondary" id="refreshButton">
             ↻ Refresh
           </button>
@@ -110,20 +89,14 @@
         <div id="posts">
           <div class="card empty">Loading GibNet...</div>
         </div>
-
       </section>
-
     </main>
-
 
     <!-- RIGHT SIDEBAR -->
     <aside class="right-sidebar">
-
       <section class="widget">
         <h2>About GibNet</h2>
-        <p>
-          A place to share ideas, meet people, and be part of something.
-        </p>
+        <p>A place to share ideas, meet people, and be part of something.</p>
       </section>
 
       <section class="widget">
@@ -136,22 +109,16 @@
         <p id="sidebarAccountStatus">
           Log in or create an account to start posting.
         </p>
-
         <button class="btn" id="sidebarLoginButton" style="width:100%;">
           Log in / Sign up
         </button>
       </section>
-
     </aside>
-
   </div>
-
 
   <!-- LOGIN / SIGNUP MODAL -->
   <div class="modal-overlay" id="authModal" style="display:none;">
-
     <div class="modal-content">
-
       <button
         id="closeModal"
         style="float:right;background:none;border:0;color:white;font-size:22px;"
@@ -161,19 +128,11 @@
       <h2>Welcome to GibNet</h2>
 
       <div style="display:flex;gap:10px;margin-bottom:20px;">
-        <button class="btn" id="showLogin" style="flex:1;">
-          Log in
-        </button>
-
-        <button class="btn btn-secondary" id="showSignup" style="flex:1;">
-          Sign up
-        </button>
+        <button class="btn" id="showLogin" style="flex:1;">Log in</button>
+        <button class="btn btn-secondary" id="showSignup" style="flex:1;">Sign up</button>
       </div>
 
-
-      <!-- LOGIN FORM -->
       <form id="loginForm">
-
         <input
           type="email"
           id="loginEmail"
@@ -193,13 +152,9 @@
         <button class="btn" type="submit" style="width:100%;">
           Log in
         </button>
-
       </form>
 
-
-      <!-- SIGNUP FORM -->
       <form id="signupForm" style="display:none;">
-
         <input
           type="text"
           id="signupUsername"
@@ -237,15 +192,11 @@
         <button class="btn" type="submit" style="width:100%;">
           Create Account
         </button>
-
       </form>
 
       <p id="authMessage" class="muted" aria-live="polite"></p>
-
     </div>
-
   </div>
-
 
   <!-- GIBNET JAVASCRIPT -->
   <script>
@@ -264,16 +215,14 @@
       SUPABASE_ANON_KEY
     );
 
-
     // ==========================================
-    // ELEMENT HELPERS
+    // GLOBAL VARIABLES AND HELPERS
     // ==========================================
 
     const $ = (id) => document.getElementById(id);
 
     let currentUser = null;
     let currentProfile = null;
-
 
     function escapeHTML(value) {
       return String(value ?? "").replace(/[&<>"']/g, (character) => {
@@ -289,26 +238,25 @@
       });
     }
 
-
     function showMessage(elementId, message, isError = false) {
       const element = $(elementId);
-
       element.textContent = message;
       element.style.color = isError ? "#e65b50" : "#f28c28";
     }
 
+    // ==========================================
+    // MODAL CONTROLS
+    // ==========================================
 
     function openAuthModal() {
       $("authModal").style.display = "flex";
       showLoginForm();
     }
 
-
     function closeAuthModal() {
       $("authModal").style.display = "none";
       showMessage("authMessage", "");
     }
-
 
     function showLoginForm() {
       $("loginForm").style.display = "block";
@@ -318,7 +266,6 @@
       showMessage("authMessage", "");
     }
 
-
     function showSignupForm() {
       $("loginForm").style.display = "none";
       $("signupForm").style.display = "block";
@@ -327,9 +274,8 @@
       showMessage("authMessage", "");
     }
 
-
     // ==========================================
-    // AUTHENTICATION
+    // ACCOUNT AND PROFILE
     // ==========================================
 
     async function loadAccount() {
@@ -350,7 +296,6 @@
       updateAccountUI();
     }
 
-
     async function loadProfile() {
       if (!currentUser) return;
 
@@ -369,7 +314,6 @@
       currentProfile = data;
     }
 
-
     function updateAccountUI() {
       if (currentUser) {
         const displayName =
@@ -385,7 +329,6 @@
         $("loginNav").style.display = "none";
         $("sidebarLoginButton").style.display = "none";
         $("welcomeLoginButton").style.display = "none";
-
       } else {
         $("accountStatus").textContent = "Not logged in";
         $("sidebarAccountStatus").textContent =
@@ -398,6 +341,9 @@
       }
     }
 
+    // ==========================================
+    // SIGN UP
+    // ==========================================
 
     async function signUp(event) {
       event.preventDefault();
@@ -451,7 +397,6 @@
         await loadFeed();
 
         alert("Welcome to GibNet!");
-
       } else {
         showMessage(
           "authMessage",
@@ -460,6 +405,9 @@
       }
     }
 
+    // ==========================================
+    // LOG IN
+    // ==========================================
 
     async function logIn(event) {
       event.preventDefault();
@@ -480,13 +428,15 @@
       }
 
       currentUser = data.user;
-
       await loadProfile();
       updateAccountUI();
       closeAuthModal();
       await loadFeed();
     }
 
+    // ==========================================
+    // LOG OUT
+    // ==========================================
 
     async function logOut() {
       const { error } = await db.auth.signOut();
@@ -502,7 +452,6 @@
       updateAccountUI();
       await loadFeed();
     }
-
 
     // ==========================================
     // CREATE POSTS
@@ -521,7 +470,11 @@
       const content = $("postInput").value.trim();
 
       if (!content) {
-        showMessage("postMessage", "Write something before publishing.", true);
+        showMessage(
+          "postMessage",
+          "Write something before publishing.",
+          true
+        );
         return;
       }
 
@@ -563,7 +516,6 @@
       await loadFeed();
     }
 
-
     // ==========================================
     // LOAD FEED
     // ==========================================
@@ -579,7 +531,7 @@
           content,
           created_at,
           user_id,
-          profiles (
+          profiles!posts_user_id_fkey (
             username,
             display_name
           )
@@ -619,22 +571,17 @@
           ? post.profiles[0]
           : post.profiles;
 
-        const username =
-          profile?.username || "unknown";
-
-        const displayName =
-          profile?.display_name || username;
-
-        const initial =
-          escapeHTML(displayName.charAt(0).toUpperCase());
+        const username = profile?.username || "unknown";
+        const displayName = profile?.display_name || username;
+        const initial = escapeHTML(
+          displayName.charAt(0).toUpperCase()
+        );
 
         const date = new Date(post.created_at).toLocaleString();
 
         return `
           <article class="post-card">
-
             <div class="post-header">
-
               <div class="avatar">${initial}</div>
 
               <div>
@@ -642,7 +589,6 @@
                 <br>
                 <small>@${escapeHTML(username)} · ${escapeHTML(date)}</small>
               </div>
-
             </div>
 
             <div class="post-content">
@@ -650,7 +596,6 @@
             </div>
 
             <div class="post-actions">
-
               <button
                 type="button"
                 class="like-button"
@@ -658,26 +603,20 @@
               >
                 ♥ Like
               </button>
-
             </div>
-
           </article>
         `;
       }).join("");
     }
 
-
     // ==========================================
-    // LIKES
+    // LIKE AND UNLIKE POSTS
     // ==========================================
 
     async function likePost(postId) {
       if (!currentUser) {
         openAuthModal();
-        showMessage(
-          "authMessage",
-          "Log in to like posts."
-        );
+        showMessage("authMessage", "Log in to like posts.");
         return;
       }
 
@@ -685,9 +624,7 @@
         `.like-button[data-post-id="${CSS.escape(String(postId))}"]`
       );
 
-      if (button) {
-        button.disabled = true;
-      }
+      if (button) button.disabled = true;
 
       const { data: existingLike, error: lookupError } = await db
         .from("likes")
@@ -729,7 +666,6 @@
       if (button) button.disabled = false;
     }
 
-
     // ==========================================
     // EVENT LISTENERS
     // ==========================================
@@ -752,7 +688,6 @@
     });
 
     $("closeModal").addEventListener("click", closeAuthModal);
-
     $("showLogin").addEventListener("click", showLoginForm);
     $("showSignup").addEventListener("click", showSignupForm);
 
@@ -760,9 +695,7 @@
     $("signupForm").addEventListener("submit", signUp);
 
     $("logoutButton").addEventListener("click", logOut);
-
     $("publishButton").addEventListener("click", createPost);
-
     $("refreshButton").addEventListener("click", loadFeed);
 
     $("homeLink").addEventListener("click", (event) => {
@@ -792,7 +725,6 @@
 
     $("posts").addEventListener("click", (event) => {
       const button = event.target.closest(".like-button");
-
       if (!button) return;
 
       likePost(button.dataset.postId);
@@ -804,27 +736,34 @@
       }
     });
 
-
     // ==========================================
-    // AUTH STATE CHANGES
+    // AUTHENTICATION STATE CHANGES
     // ==========================================
 
-    db.auth.onAuthStateChange(async (event, session) => {
+    db.auth.onAuthStateChange((event, session) => {
       currentUser = session?.user || null;
 
-      if (currentUser) {
-        await loadProfile();
-      } else {
+      if (!currentUser) {
         currentProfile = null;
+        updateAccountUI();
+        loadFeed();
+        return;
       }
 
       updateAccountUI();
 
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
+      // Load profile after the authentication callback completes.
+      setTimeout(async () => {
+        if (currentUser?.id === session.user.id) {
+          await loadProfile();
+          updateAccountUI();
+        }
+      }, 0);
+
+      if (event === "SIGNED_IN") {
         loadFeed();
       }
     });
-
 
     // ==========================================
     // START GIBNET
@@ -836,8 +775,6 @@
     }
 
     startGibNet();
-
   </script>
-
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* =================================
-   GIBNET v3 - FULL REDESIGN
+   GIBNET BETA 5 - FULL REDESIGN
    Floating glass sidebar (collapsible),
    soft depth, one hero moment, calm motion.
 ================================= */
@@ -788,3 +788,128 @@ img.avatar { object-fit: cover; }
 @media (max-width: 720px) {
   .shorts-arrows { display: none; }
 }
+
+/* =================================
+   THEME v4 - "STICKER" REDESIGN
+   Light paper, ink outlines, hard shadows,
+   bright candy colors. Edit the variables to recolor.
+================================= */
+
+:root {
+  --ink: #17132b;
+  --violet: #6c4bff;
+  --yellow: #ffd93d;
+  --pink: #ff4f8b;
+  --mint: #9be8c8;
+  --bg: #efeaff;
+  --surface: #ffffff;
+  --surface-2: #f6f2ff;
+  --glass: #ffffff;
+  --line: rgba(23, 19, 43, 0.14);
+  --line-strong: #17132b;
+  --text: #17132b;
+  --muted: #6a6485;
+  --orange: #ff4f8b;
+  --orange-deep: #ff4f8b;
+  --orange-soft: rgba(255, 79, 139, 0.16);
+  --pop: 4px 4px 0 var(--ink);
+}
+
+body {
+  background: radial-gradient(rgba(23, 19, 43, 0.12) 1.3px, transparent 1.4px) 0 0 / 22px 22px, var(--bg);
+  background-attachment: fixed;
+}
+::selection { background: var(--yellow); color: var(--ink); }
+:focus-visible { outline-color: var(--violet); }
+
+/* outlined, shadowed surfaces */
+.card, .widget, .post-card, .post-composer, .sidebar, .feed-tabs,
+.main-content > header.topbar, .modal-content, .comment {
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  box-shadow: var(--pop);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.card, .widget, .post-card, .post-composer, .sidebar { border-radius: 20px; }
+.main-content > header.topbar, .feed-tabs { border-radius: 16px; }
+.comment { border-radius: 14px; box-shadow: 3px 3px 0 var(--ink); }
+.modal-content { border-radius: 24px; box-shadow: 8px 8px 0 var(--ink); }
+.modal-overlay { background: rgba(23, 19, 43, 0.55); backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* each post gets its own pastel */
+.post-card:nth-child(4n+1) { background: #fff; }
+.post-card:nth-child(4n+2) { background: #fff6c9; }
+.post-card:nth-child(4n+3) { background: #ffe3ef; }
+.post-card:nth-child(4n+4) { background: #dcf8ec; }
+.right-sidebar .widget:nth-child(1) { background: #e3e0ff; }
+
+/* logo + nav */
+.logo-mark { background: var(--yellow); color: var(--ink); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); transform: rotate(-6deg); }
+.logo-text b { color: var(--violet); }
+.sidebar-toggle { border: 2px solid var(--ink); background: #fff; color: var(--ink); border-radius: 10px; }
+.sidebar-toggle:hover { background: var(--yellow); color: var(--ink); }
+.nav a, .nav button { color: var(--ink); font-weight: 700; border: 2px solid transparent; border-radius: 12px; }
+.nav a:hover, .nav button:hover { background: var(--yellow); border-color: var(--ink); color: var(--ink); }
+.nav a.active { background: var(--violet); color: #fff; border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.nav a.active::before { display: none; }
+.side-foot { border-top: 2px solid var(--ink); }
+
+/* buttons */
+.btn, button.primary {
+  background: var(--yellow); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 12px;
+  box-shadow: var(--pop); filter: none;
+}
+.btn:hover { filter: none; transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+.btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+.btn-secondary { background: #fff; border: 2px solid var(--ink); box-shadow: var(--pop); }
+.btn-secondary:hover { filter: none; background: var(--surface-2); }
+.small-button { border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font-weight: 700; }
+.small-button:hover { background: var(--yellow); color: var(--ink); border-color: var(--ink); }
+.small-button.active { background: var(--violet); border-color: var(--ink); color: #fff; }
+
+/* header + tabs */
+#accountStatus { background: var(--yellow); border: 2px solid var(--ink); color: var(--ink); font-weight: 700; }
+.feed-tabs { padding: 5px; }
+.feed-tabs::before { top: 5px; bottom: 5px; left: 5px; width: calc(50% - 5px); border-radius: 10px; background: var(--violet); }
+.feed-tabs button { color: var(--ink); font-weight: 700; border-radius: 10px; }
+.feed-tabs button.active { color: #fff; }
+
+/* hero */
+.hero { background: var(--violet); color: #fff; }
+.hero h2 { color: #fff; }
+.hero h2 span { color: var(--yellow); }
+.hero p { color: rgba(255, 255, 255, 0.85); }
+.hero-orb { background: var(--pink); border: 2px solid var(--ink); filter: none; width: 150px; height: 150px; right: 28px; top: 24px; border-radius: 40% 60% 55% 45%; }
+
+/* fields */
+textarea, input { background: #fff; border: 2px solid var(--ink); border-radius: 12px; color: var(--ink); }
+textarea:focus, input:focus { border-color: var(--ink); box-shadow: 3px 3px 0 var(--violet); }
+.post-composer textarea { border: 0; background: transparent; }
+.post-composer textarea:focus { box-shadow: none; }
+.post-composer:focus-within { border-color: var(--ink); box-shadow: 6px 6px 0 var(--violet); }
+.composer-bar { border-top: 2px dashed rgba(23, 19, 43, 0.25); }
+.file-label { background: var(--mint); border: 2px solid var(--ink); color: var(--ink); font-weight: 700; border-radius: 10px; }
+.file-label:hover { background: var(--yellow); color: var(--ink); }
+
+/* posts */
+.post-header strong, .modal-content h2 { color: var(--ink); }
+.post-actions { border-top: 2px dashed rgba(23, 19, 43, 0.25); }
+.post-actions button, .comment-button { color: var(--ink); border: 2px solid transparent; border-radius: 10px; font-weight: 600; }
+.post-actions button:hover, .comment-button:hover { background: var(--yellow); border-color: var(--ink); color: var(--ink); }
+.post-actions button.liked { color: var(--pink); }
+.post-media { border: 2px solid var(--ink); border-radius: 14px; }
+.comment-replies { border-left: 3px solid var(--ink); }
+.inline-link:hover, strong.post-author:hover { color: var(--violet); }
+
+/* avatars */
+.avatar { background: var(--yellow); color: var(--ink); border: 2px solid var(--ink); border-radius: 14px; box-shadow: 2px 2px 0 var(--ink); }
+img.avatar { object-fit: cover; }
+.profile-large-avatar { border: 3px solid var(--ink); border-radius: 26px; box-shadow: 5px 5px 0 var(--violet); }
+
+.modal-close { background: #fff; border: 2px solid var(--ink); color: var(--ink); }
+.modal-close:hover { background: var(--yellow); color: var(--ink); }
+.empty h3 { color: var(--ink); }
+
+/* Flicks keeps its dark stage; just match the accents */
+.shorts-sheet { border-top: 2px solid var(--ink); }

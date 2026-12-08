@@ -686,3 +686,105 @@ img.avatar { object-fit: cover; }
   .modal-content { padding: 24px; }
   .profile-cover { gap: 14px; }
 }
+
+/* =================================
+   SHORTS MODE (full-screen vertical feed)
+================================= */
+
+.shorts { position: fixed; inset: 0; z-index: 900; display: none; background: #050403; }
+.shorts.open { display: block; animation: shortsIn 0.35s var(--ease) both; }
+@keyframes shortsIn { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+
+.shorts-frame { position: relative; width: min(100%, 480px); height: 100%; margin: 0 auto; background: #000; overflow: hidden; }
+
+.shorts-top {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: max(14px, env(safe-area-inset-top)) 14px 28px;
+  background: linear-gradient(rgba(0, 0, 0, 0.6), transparent);
+}
+.shorts-title { font-family: var(--font-display); font-weight: 800; font-size: 20px; letter-spacing: -0.5px; color: #fff; }
+.shorts-icon {
+  width: 42px; height: 42px; display: grid; place-items: center;
+  border: 0; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  color: #fff; font-size: 18px;
+  transition: background 0.2s var(--ease), transform 0.15s var(--ease);
+}
+.shorts-icon:hover { background: rgba(255, 255, 255, 0.26); }
+.shorts-icon:active { transform: scale(0.92); }
+
+.shorts-scroll {
+  height: 100%; overflow-y: auto;
+  scroll-snap-type: y mandatory; overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.shorts-scroll::-webkit-scrollbar { display: none; }
+
+.short { position: relative; height: 100vh; height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; background: #000; }
+.short-media { position: absolute; inset: 0; display: grid; place-items: center; cursor: pointer; }
+.short-media video, .short-media img { width: 100%; height: 100%; object-fit: contain; }
+.short-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 48%; background: linear-gradient(transparent, rgba(0, 0, 0, 0.8)); pointer-events: none; }
+
+.short-rail { position: absolute; right: 12px; bottom: 96px; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.rail-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 0; background: none; color: #fff; font-size: 13px; font-weight: 500; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
+.rail-ico {
+  width: 52px; height: 52px; display: grid; place-items: center;
+  border-radius: 50%; background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  font-size: 24px;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease), transform 0.15s var(--ease);
+}
+.rail-btn:active .rail-ico { transform: scale(0.9); }
+.rail-btn.liked .rail-ico { color: var(--orange); background: rgba(255, 154, 60, 0.24); }
+
+.short-info { position: absolute; left: 0; right: 78px; bottom: 0; z-index: 3; padding: 0 16px 26px; pointer-events: none; }
+.short-author { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; pointer-events: auto; }
+.short-who { display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
+.short-who .avatar { width: 38px; height: 38px; }
+.short-who strong { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.short-author .small-button { flex-shrink: 0; padding: 5px 14px; color: #fff; border-color: rgba(255, 255, 255, 0.6); background: rgba(0, 0, 0, 0.28); }
+.short-author .small-button.active { background: var(--orange); border-color: var(--orange); color: #1a1008; }
+.short-caption {
+  margin: 0; color: #fff; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+.short-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 4; background: rgba(255, 255, 255, 0.18); }
+.short-progress i { display: block; width: 0; height: 100%; background: var(--orange); }
+.short-photo .short-progress { display: none; }
+
+.short-flash, .short-burst { position: absolute; left: 50%; top: 50%; translate: -50% -50%; opacity: 0; pointer-events: none; z-index: 4; }
+.short-flash { width: 78px; height: 78px; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 32px; }
+.short-flash.go { animation: shortFlash 0.6s ease-out; }
+.short-burst { font-size: 110px; line-height: 1; color: var(--orange); text-shadow: 0 8px 40px rgba(242, 112, 28, 0.7); }
+.short-burst.go { animation: shortBurst 0.7s var(--ease); }
+@keyframes shortFlash { 0% { opacity: 0.9; transform: scale(0.8); } 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes shortBurst { 0% { opacity: 0; transform: scale(0.4); } 25% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.35) translateY(-30px); } }
+
+.short-empty { display: grid; place-items: center; padding: 28px; text-align: center; color: var(--muted); }
+.short-empty h3 { margin: 0 0 6px; color: var(--text); font-family: var(--font-display); }
+
+.shorts-arrows { position: absolute; right: 28px; top: 50%; translate: 0 -50%; display: flex; flex-direction: column; gap: 12px; }
+.shorts-arrows .shorts-icon { width: 48px; height: 48px; }
+
+/* comments bottom sheet */
+.shorts-sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 68%; z-index: 10;
+  display: flex; flex-direction: column;
+  background: var(--surface);
+  border-top: 1px solid var(--line-strong);
+  border-radius: 24px 24px 0 0;
+  transform: translateY(105%);
+  transition: transform 0.45s var(--ease);
+}
+.shorts-sheet.open { transform: none; }
+.shorts-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); font-family: var(--font-display); }
+.shorts-sheet-head .modal-close { float: none; }
+.shorts-sheet-body { flex: 1; overflow-y: auto; padding: 4px 16px 16px; }
+
+@media (max-width: 720px) {
+  .shorts-arrows { display: none; }
+}
